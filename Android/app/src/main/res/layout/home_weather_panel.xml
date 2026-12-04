@@ -65,7 +65,7 @@
             <com.fitcommit.app.views.WeatherArtworkView
                 android:id="@+id/weatherSymbol"
                 android:layout_width="0dp"
-                android:layout_height="150dp"
+                android:layout_height="132dp"
                 android:layout_marginStart="8dp"
                 android:layout_weight="0.9"
                 android:importantForAccessibility="no" />
@@ -144,8 +144,8 @@
 
             <com.fitcommit.app.views.WeatherArtworkView
                 android:id="@+id/weatherStatusArtwork"
-                android:layout_width="100dp"
-                android:layout_height="100dp"
+                android:layout_width="86dp"
+                android:layout_height="86dp"
                 android:importantForAccessibility="no" />
 
             <TextView
@@ -214,48 +214,5 @@
                 android:scaleType="fitEnd"
                 android:visibility="gone" />
         </FrameLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/bg_card"
-        android:gravity="top"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="@drawable/bg_weather_outfit_icon"
-            android:importantForAccessibility="no"
-            android:padding="9dp"
-            android:src="@drawable/ic_garment"
-            android:tint="@color/fit_primary_dark" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/weather_outfit"
-                android:textColor="@color/fit_text"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/weatherTip"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
-                android:text="@string/weather_tip_pending"
-                android:textColor="@color/fit_text_secondary"
-                android:textSize="14sp" />
-        </LinearLayout>
     </LinearLayout>
 </merge>

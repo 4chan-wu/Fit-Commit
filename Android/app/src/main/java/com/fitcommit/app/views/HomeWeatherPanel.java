@@ -46,6 +46,9 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public final class HomeWeatherPanel extends LinearLayout {
+    public interface OutfitWeatherListener {
+        void onWeatherChanged(Integer feelsLike, int advice);
+    }
     public static final int LOCATION_REQUEST = 4201;
     private static final String ASKED_PERMISSION = "asked_location_permission";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
@@ -53,7 +56,7 @@ public final class HomeWeatherPanel extends LinearLayout {
     private static final MediaType JSON = MediaType.get("application/json");
 
     private final SharedPreferences settings;
-    private final TextView title, temperature, conditionText, details, rainValue, status, tip;
+    private final TextView title, temperature, conditionText, details, rainValue, status;
     private final View hero, metrics, rainMetric, statusGroup, progress, retry, attribution, attributionText;
     private final WeatherArtworkView symbol, statusArtwork;
     private final ImageView logo;
@@ -62,6 +65,7 @@ public final class HomeWeatherPanel extends LinearLayout {
     private Call weatherCall, logoCall;
     private CancellationSignal locationSignal;
     private boolean waitingForLocation, permissionRequested, waitingForSettings, loadingArtwork;
+    private OutfitWeatherListener outfitWeatherListener = (feelsLike, advice) -> {};
 
     public HomeWeatherPanel(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -85,7 +89,6 @@ public final class HomeWeatherPanel extends LinearLayout {
         attribution = findViewById(R.id.weatherAttribution);
         attributionText = findViewById(R.id.weatherAttributionText);
         logo = findViewById(R.id.weatherLogo);
-        tip = findViewById(R.id.weatherTip);
         retry.setOnClickListener(v -> {
             if (waitingForSettings) {
                 getContext().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -97,6 +100,10 @@ public final class HomeWeatherPanel extends LinearLayout {
             }
         });
         attribution.setOnClickListener(v -> openSources());
+    }
+
+    public void setOutfitWeatherListener(OutfitWeatherListener listener) {
+        outfitWeatherListener = listener;
     }
 
     @Override protected void onAttachedToWindow() {
@@ -212,7 +219,7 @@ public final class HomeWeatherPanel extends LinearLayout {
         symbol.stopTap();
         hero.setVisibility(GONE);
         metrics.setVisibility(GONE);
-        tip.setText(R.string.weather_tip_pending);
+        outfitWeatherListener.onWeatherChanged(null, R.string.weather_tip_pending);
         attribution.setVisibility(GONE);
         retry.setVisibility(GONE);
         progress.setVisibility(loading ? VISIBLE : GONE);
@@ -286,7 +293,7 @@ public final class HomeWeatherPanel extends LinearLayout {
         metrics.setVisibility(VISIBLE);
         rainMetric.setVisibility(rain == null ? GONE : VISIBLE);
         if (rain != null) rainValue.setText(getContext().getString(R.string.weather_percent, rain));
-        tip.setText(advice);
+        outfitWeatherListener.onWeatherChanged(feels, advice);
         sources = link;
         attribution.setVisibility(link == null ? GONE : VISIBLE);
         attributionText.setVisibility(VISIBLE);

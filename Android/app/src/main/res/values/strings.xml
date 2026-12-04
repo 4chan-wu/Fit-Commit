@@ -360,8 +360,8 @@
     <string name="body_edit_height_message">실제 키를 입력하면 어깨·골반·팔·다리 길이가 같은 비율로 다시 계산돼요.</string>
     <string name="body_edit_height_hint">키 (cm)</string>
     <string name="body_height_adjusted">입력한 키에 맞춰 전체 길이를 다시 계산했어요.</string>
-    <string name="weather_home_title">오늘 뭐 입지?</string>
-    <string name="weather_today">오늘의 날씨</string>
+    <string name="weather_home_title">오늘의 날씨</string>
+    <string name="weather_today">현재 위치</string>
     <string name="weather_nearby">내 위치 주변</string>
     <string name="weather_loading">날씨 불러오는 중</string>
     <string name="weather_locating">현재 위치 확인 중</string>
@@ -372,7 +372,7 @@
     <string name="weather_rain_chance">강수확률 · 6시간</string>
     <string name="weather_attribution">Apple Weather 날씨 출처</string>
     <string name="weather_outfit">오늘의 옷차림</string>
-    <string name="weather_open_closet">내 옷장 열기</string>
+    <string name="weather_open_closet">내 옷장 보기</string>
     <string name="weather_tip_rain">비에 대비해 작은 우산과 잘 마르는 신발을 챙겨보세요.</string>
     <string name="weather_tip_cold">따뜻한 외투에 니트나 목도리를 더해보세요.</string>
     <string name="weather_tip_cool">가볍게 걸칠 수 있는 재킷이나 카디건을 추천해요.</string>
@@ -392,4 +392,17 @@
     <string name="weather_tip_pending">날씨를 불러오면 옷차림 팁을 보여드려요.</string>
     <string name="weather_degrees">%1$d°</string>
     <string name="weather_percent">%1$d%%</string>
+    <string name="home_outfit_title">오늘의 옷장 픽</string>
+    <string name="home_outfit_today">오늘 입은 조합</string>
+    <string name="home_outfit_recent">옷장에 최근 추가한 옷이에요.</string>
+    <string name="home_outfit_empty">내 옷을 사진으로 추가하고 첫 코디를 골라보세요.</string>
+    <string name="home_outfit_loading">옷장 불러오는 중</string>
+    <string name="home_outfit_failed">옷장을 불러오지 못했어요. 내 옷장에서 다시 확인해 주세요.</string>
+    <string name="home_outfit_add">첫 옷 사진 추가</string>
+    <string name="home_outfit_wear">오늘 입었어요</string>
+    <string name="home_outfit_saved">오늘 입은 조합을 저장했어요.</string>
+    <string name="home_outfit_save_failed">조합을 저장하지 못했어요.</string>
+    <string name="home_outfit_previous">이전에 입었던 조합이에요.</string>
+    <string name="home_outfit_reuse">이전에 입은 조합 다시 보기</string>
+    <string name="home_outfit_recommend">새로 추천한 옷 보기</string>
 </resources>

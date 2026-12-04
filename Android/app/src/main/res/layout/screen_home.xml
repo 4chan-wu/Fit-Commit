@@ -15,15 +15,12 @@
         android:paddingEnd="20dp"
         android:paddingBottom="28dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:letterSpacing="0.24"
-            android:text="@string/ui_113"
-            android:textColor="@color/fit_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="145dp"
+            android:layout_height="19dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/fitcommit_wordmark"
+            android:tint="@color/fit_primary_dark" />
 
         <TextView
             android:layout_width="match_parent"
@@ -41,15 +38,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp" />
 
-        <Button
-            android:id="@+id/openClosetButton"
-            style="@style/FitButton.Base"
-            android:layout_width="wrap_content"
+        <com.fitcommit.app.views.HomeOutfitPanel
+            android:id="@+id/homeOutfitPanel"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@android:color/transparent"
-            android:minHeight="44dp"
-            android:text="@string/weather_open_closet"
-            android:textColor="@color/fit_primary" />
+            android:layout_marginTop="16dp" />
     </com.fitcommit.app.views.ResponsiveContentLayout>
 </ScrollView>

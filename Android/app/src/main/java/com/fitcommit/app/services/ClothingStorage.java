@@ -171,6 +171,14 @@ public final class ClothingStorage {
         return loadFromKey(context, KEY_ITEMS);
     }
 
+    public static String loadWornOutfit(Context context, String userId) {
+        return preferences(context, userId).getString("home_worn_outfit", null);
+    }
+
+    public static void saveWornOutfit(Context context, String userId, String outfit) {
+        preferences(context, userId).edit().putString("home_worn_outfit", outfit).apply();
+    }
+
     private static List<ClosetItem> loadFromKey(Context context, String key) {
         List<ClosetItem> items = new ArrayList<>();
         String userId = new TokenManager(context).getUserId();
@@ -218,7 +226,7 @@ public final class ClothingStorage {
         return accountImageDirectory(context, folder, userId);
     }
 
-    private static File accountImageDirectory(Context context, String folder, String userId) {
+    static File accountImageDirectory(Context context, String folder, String userId) {
         return new File(new File(context.getFilesDir(), folder), accountKey(userId));
     }
 

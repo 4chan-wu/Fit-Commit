@@ -32,7 +32,7 @@ private struct AccountContentView: View {
     var body: some View {
         Group {
             if let container {
-                MainTabView()
+                MainTabView(accountID: userID)
                     .modelContainer(container)
             } else if didFail {
                 ContentUnavailableView {
@@ -67,6 +67,8 @@ private struct AccountContentView: View {
 }
 
 enum AccountStorage {
+    nonisolated static func wornOutfitKey(userID: String) -> String { "home.outfit.\(userID)" }
+
     nonisolated static func directory(userID: String) throws -> URL {
         guard let id = UUID(uuidString: userID) else { throw URLError(.userAuthenticationRequired) }
         let root = try FileManager.default.url(
@@ -89,6 +91,7 @@ enum AccountStorage {
     }
 
     static func deleteLocalData(userID: String, context: ModelContext) throws {
+        UserDefaults.standard.removeObject(forKey: wornOutfitKey(userID: userID))
         let rooms = try roomDirectory(userID: userID)
         if FileManager.default.fileExists(atPath: rooms.path) {
             try FileManager.default.removeItem(at: rooms)

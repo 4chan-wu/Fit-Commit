@@ -2,15 +2,19 @@ import SwiftUI
 import SwiftData
 
 struct HomeView: View {
+    var accountID: String?
     var onOpenCloset: () -> Void = {}
+    var onAddClothing: () -> Void = {}
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var location = HomeWeatherLocation()
     @State private var weather: HomeWeather?
     @State private var loadedPlace: WeatherPlace?
     @State private var loadFailed = false
     @State private var attempt = 0
+    @State private var outfitRefresh = 0
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize = 57.0
 
     private let weatherTint = Color(red: 220 / 255, green: 230 / 255, blue: 1)
@@ -25,32 +29,25 @@ struct HomeView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("FITCOMMIT")
-                        .font(.caption.weight(.black))
-                        .tracking(3)
-                        .foregroundStyle(FitcommitDesign.primary)
+                    Image("FitcommitWordmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 145)
+                        .foregroundStyle(colorScheme == .dark ? FitcommitDesign.primarySoft : FitcommitDesign.primaryDark)
+                        .accessibilityLabel("Fitcommit")
 
-                    Text("오늘 뭐 입지?")
+                    Text("오늘의 날씨")
                         .font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)
 
                     weatherCard
-                    outfitCard
-
-                    Button(action: onOpenCloset) {
-                        HStack {
-                            Label("내 옷장 열기", systemImage: "hanger")
-                            Spacer(minLength: 12)
-                            Image(systemName: "arrow.up.right")
-                                .accessibilityHidden(true)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(FitcommitDesign.primary)
-                        .padding(.horizontal, 4)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    HomeOutfitCard(
+                        accountID: accountID,
+                        weather: currentWeather,
+                        refresh: outfitRefresh,
+                        onOpenCloset: onOpenCloset,
+                        onAddClothing: onAddClothing
+                    )
                 }
                 .padding(.horizontal, FitcommitDesign.horizontalPadding)
                 .padding(.top, 24)
@@ -65,6 +62,7 @@ struct HomeView: View {
                 if phase == .active, location.failure == .denied { location.locate() }
             }
             .refreshable {
+                outfitRefresh += 1
                 if location.place == nil { location.locate() }
                 else { await loadWeather(for: location.place) }
             }
@@ -77,7 +75,7 @@ struct HomeView: View {
 
     private var weatherCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(location.areaName ?? (location.place == nil ? "오늘의 날씨" : "내 위치 주변"),
+            Label(location.areaName ?? (location.place == nil ? "현재 위치" : "내 위치 주변"),
                   systemImage: "location.fill")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(weatherTint)
@@ -162,7 +160,7 @@ struct HomeView: View {
         _ title: String, animates: Bool = false, @ViewBuilder accessory: () -> Accessory
     ) -> some View {
         VStack(spacing: 10) {
-            WeatherArtwork(image: "weather_badge_partly_cloudy", size: 100, animates: animates)
+            WeatherArtwork(image: "weather_badge_partly_cloudy", size: 86, animates: animates)
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.center)
@@ -185,7 +183,7 @@ struct HomeView: View {
     }
 
     private func weatherIcon(_ weather: HomeWeather) -> some View {
-        WeatherArtwork(image: weather.conditionDisplay.image, size: 150, animates: true)
+        WeatherArtwork(image: weather.conditionDisplay.image, size: 132, animates: true)
     }
 
     private func weatherMetric(_ title: String, value: String, icon: String) -> some View {
@@ -212,26 +210,6 @@ struct HomeView: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Apple Weather 날씨 출처")
-    }
-
-    private var outfitCard: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: "tshirt")
-                .font(.headline)
-                .foregroundStyle(FitcommitDesign.primaryDark)
-                .frame(width: 42, height: 42)
-                .background(FitcommitDesign.primarySoft, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 7) {
-                Text("오늘의 옷차림").font(.headline)
-                Text(currentWeather?.outfitTip ?? "날씨를 불러오면 옷차림 팁을 보여드려요.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(18)
-        .fitSurfaceCard(cornerRadius: 22)
     }
 
     private func loadWeather(for place: WeatherPlace?) async {

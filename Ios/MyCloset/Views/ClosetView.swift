@@ -28,10 +28,13 @@ struct ClosetView: View {
     @State private var wardrobes: [BackendWardrobeRow] = []
     @State private var selectedWardrobeID: String?
     @State private var wardrobeErrorMessage: String?
+    @State private var didOpenInitialPhotoLibrary = false
     private let initialFilter: ClosetInitialFilter
+    private let opensPhotoLibrary: Bool
 
-    init(initialFilter: ClosetInitialFilter = .all) {
+    init(initialFilter: ClosetInitialFilter = .all, opensPhotoLibrary: Bool = false) {
         self.initialFilter = initialFilter
+        self.opensPhotoLibrary = opensPhotoLibrary
     }
 
     var body: some View {
@@ -175,6 +178,10 @@ struct ClosetView: View {
             }
             .onAppear {
                 setTabBarVisible(true)
+                if opensPhotoLibrary, !didOpenInitialPhotoLibrary {
+                    didOpenInitialPhotoLibrary = true
+                    presentPhotoLibrary()
+                }
                 Task {
                     await refreshWardrobes()
                     await refreshBackendClothes()

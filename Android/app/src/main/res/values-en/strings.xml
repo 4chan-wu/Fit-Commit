@@ -359,8 +359,8 @@
     <string name="body_edit_height_hint">Height (cm)</string>
     <string name="body_height_adjusted">Lengths were recalculated for the height you entered.</string>
     <string name="auth_error_secure_storage">Couldn’t store your login securely. Check your device and try again.</string>
-    <string name="weather_home_title">What should I wear today?</string>
-    <string name="weather_today">Today’s weather</string>
+    <string name="weather_home_title">Today’s weather</string>
+    <string name="weather_today">Current location</string>
     <string name="weather_nearby">Near me</string>
     <string name="weather_loading">Loading weather…</string>
     <string name="weather_locating">Finding your location…</string>
@@ -371,7 +371,7 @@
     <string name="weather_rain_chance">Precipitation · 6 hr</string>
     <string name="weather_attribution">Apple Weather data sources</string>
     <string name="weather_outfit">Today’s outfit tip</string>
-    <string name="weather_open_closet">Open wardrobe</string>
+    <string name="weather_open_closet">View wardrobe</string>
     <string name="weather_tip_rain">Bring a small umbrella and wear quick-drying shoes.</string>
     <string name="weather_tip_cold">Try a warm coat with a sweater or scarf.</string>
     <string name="weather_tip_cool">Try a light jacket or cardigan.</string>
@@ -390,4 +390,17 @@
     <string name="weather_open_settings">Open location settings</string>
     <string name="weather_tip_pending">Your outfit tip will appear when the weather loads.</string>
     <string name="weather_degrees">%1$d°</string>
+    <string name="home_outfit_title">Today’s wardrobe picks</string>
+    <string name="home_outfit_today">Worn today</string>
+    <string name="home_outfit_recent">Recently added to your wardrobe.</string>
+    <string name="home_outfit_empty">Add a clothing photo to pick your first outfit.</string>
+    <string name="home_outfit_loading">Loading your wardrobe…</string>
+    <string name="home_outfit_failed">Couldn’t load your wardrobe. Open it to try again.</string>
+    <string name="home_outfit_add">Add your first clothing photo</string>
+    <string name="home_outfit_wear">I wore this today</string>
+    <string name="home_outfit_saved">Today’s outfit is saved.</string>
+    <string name="home_outfit_save_failed">Couldn’t save the outfit.</string>
+    <string name="home_outfit_previous">You wore this before.</string>
+    <string name="home_outfit_reuse">See my previous outfit</string>
+    <string name="home_outfit_recommend">See today’s picks</string>
 </resources>

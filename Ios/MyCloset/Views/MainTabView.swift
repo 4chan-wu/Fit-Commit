@@ -71,12 +71,14 @@ extension EnvironmentValues {
 }
 
 struct MainTabView: View {
+    var accountID: String?
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var liquidSelectionNamespace
 
     @State private var selectedTab: FitcommitTab = .home
     @State private var isTabBarHidden: Bool = false
+    @State private var opensClosetPhotoPicker = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -103,6 +105,7 @@ struct MainTabView: View {
         .animation(reduceMotion ? nil : FitcommitMotion.tabSelection, value: selectedTab)
         .animation(reduceMotion ? nil : FitcommitMotion.tabVisibility, value: isTabBarHidden)
         .onChange(of: selectedTab) { _, _ in
+            if selectedTab != .closet { opensClosetPhotoPicker = false }
             withAnimation(reduceMotion ? nil : FitcommitMotion.tabVisibility) {
                 isTabBarHidden = false
             }
@@ -125,13 +128,19 @@ struct MainTabView: View {
     private var activeTabView: some View {
         switch selectedTab {
         case .home:
-            HomeView {
+            HomeView(accountID: accountID) {
+                opensClosetPhotoPicker = false
+                withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
+                    selectedTab = .closet
+                }
+            } onAddClothing: {
+                opensClosetPhotoPicker = true
                 withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
                     selectedTab = .closet
                 }
             }
         case .closet:
-            ClosetView()
+            ClosetView(opensPhotoLibrary: opensClosetPhotoPicker)
         case .aiChat:
             NavigationStack {
                 AICodiLandingView(isTabBarHidden: $isTabBarHidden)

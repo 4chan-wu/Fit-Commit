@@ -40,6 +40,7 @@ import com.fitcommit.app.services.TokenManager;
 import com.fitcommit.app.utils.ColorSearchUtils;
 import com.fitcommit.app.utils.LanguageManager;
 import com.fitcommit.app.utils.UiUtils;
+import com.fitcommit.app.views.HomeOutfitPanel;
 import com.fitcommit.app.views.HomeWeatherPanel;
 
 import java.io.File;
@@ -76,6 +77,7 @@ public class MainActivity extends Activity {
     private TextView tabAi;
     private TextView tabProfile;
     private String currentScreen = "";
+    private boolean refreshHomeOnResume;
     private String selectedWardrobeId = "";
     private final List<Wardrobe> availableWardrobes = new ArrayList<>();
     private ClothesBackendService clothesBackendService;
@@ -141,11 +143,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if ("closet".equals(currentScreen)) {
+        if ("home".equals(currentScreen) && refreshHomeOnResume) {
+            HomeOutfitPanel panel = contentFrame.findViewById(R.id.homeOutfitPanel);
+            if (panel != null) panel.refreshInventory();
+        } else if ("closet".equals(currentScreen)) {
             showCloset();
         } else if ("profile".equals(currentScreen)) {
             showProfile();
         }
+        refreshHomeOnResume = false;
+    }
+
+    @Override
+    protected void onPause() {
+        refreshHomeOnResume = "home".equals(currentScreen);
+        super.onPause();
     }
 
     private void setSelectedTab(TextView selected) {
@@ -193,7 +205,10 @@ public class MainActivity extends Activity {
         currentScreen = "home";
         setSelectedTab(tabHome);
         View view = inflate(R.layout.screen_home);
-        view.findViewById(R.id.openClosetButton).setOnClickListener(v -> showCloset());
+        HomeOutfitPanel outfit = view.findViewById(R.id.homeOutfitPanel);
+        outfit.setActions(this::showCloset, this::openAddClothing);
+        HomeWeatherPanel weather = view.findViewById(R.id.homeWeatherPanel);
+        weather.setOutfitWeatherListener(outfit::setWeather);
     }
 
     @Override
