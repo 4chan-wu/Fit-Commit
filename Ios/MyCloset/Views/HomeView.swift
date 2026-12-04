@@ -13,7 +13,7 @@ struct HomeView: View {
     @State private var attempt = 0
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize = 57.0
 
-    private let ink = Color(red: 0.08, green: 0.16, blue: 0.28)
+    private let weatherTint = Color(red: 220 / 255, green: 230 / 255, blue: 1)
     private var currentWeather: HomeWeather? { loadedPlace == location.place ? weather : nil }
 
     private struct RequestID: Equatable {
@@ -76,25 +76,27 @@ struct HomeView: View {
     }
 
     private var weatherCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             Label(location.areaName ?? (location.place == nil ? "오늘의 날씨" : "내 위치 주변"),
                   systemImage: "location.fill")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.64), in: Capsule())
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(weatherTint)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .background(.white.opacity(0.12), in: Capsule())
 
             if let weather = currentWeather {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center) {
                         temperature(weather)
-                        Spacer(minLength: 20)
+                        Spacer(minLength: 8)
                         weatherIcon(weather)
                     }
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(spacing: 8) {
+                        weatherIcon(weather)
                         temperature(weather)
-                        weatherIcon(weather)
                     }
+                    .frame(maxWidth: .infinity)
                 }
 
                 ViewThatFits(in: .horizontal) {
@@ -111,47 +113,63 @@ struct HomeView: View {
                         }
                     }
                 }
-                attribution(weather)
+                attribution(weather).frame(maxWidth: .infinity, alignment: .trailing)
             } else if let failure = location.failure {
-                Text(failure == .denied
-                     ? "위치를 허용하면 주변 날씨를 자동으로 보여드려요."
-                     : "현재 위치를 확인할 수 없어요. 위치 서비스가 켜져 있는지 확인해 주세요.")
-                    .font(.subheadline)
-                Button(failure == .denied ? "위치 설정 열기" : "위치 다시 확인") {
-                    if failure == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    } else {
-                        location.locate()
+                weatherStatus(failure == .denied
+                              ? "위치를 허용하면 주변 날씨를 자동으로 보여드려요."
+                              : "현재 위치를 확인할 수 없어요. 위치 서비스가 켜져 있는지 확인해 주세요.") {
+                    Button(failure == .denied ? "위치 설정 열기" : "위치 다시 확인") {
+                        if failure == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        } else {
+                            location.locate()
+                        }
                     }
+                    .buttonStyle(.bordered)
+                    .tint(.white)
                 }
-                .buttonStyle(.bordered)
             } else if loadFailed && loadedPlace == location.place {
-                Text("날씨를 불러올 수 없어요.").font(.subheadline)
-                Button("다시 시도") { attempt += 1 }.buttonStyle(.bordered)
+                weatherStatus("날씨를 불러올 수 없어요.") {
+                    Button("다시 시도") { attempt += 1 }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                }
             } else {
-                ProgressView(location.place == nil ? "현재 위치 확인 중" : "날씨 불러오는 중")
-                    .tint(ink)
-                    .frame(minHeight: 62)
+                weatherStatus(location.place == nil ? "현재 위치 확인 중" : "날씨 불러오는 중", animates: true) {
+                    ProgressView()
+                        .tint(weatherTint)
+                        .accessibilityHidden(true)
+                }
             }
         }
-        .foregroundStyle(ink)
-        .tint(ink)
-        .padding(22)
+        .foregroundStyle(.white)
+        .padding([.horizontal, .top], 22)
+        .padding(.bottom, currentWeather == nil ? 22 : 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             let shape = RoundedRectangle(cornerRadius: 28)
             shape.fill(LinearGradient(
-                colors: [Color(red: 0.80, green: 0.88, blue: 0.99), Color(red: 0.94, green: 0.96, blue: 1)],
+                colors: [Color(red: 48 / 255, green: 75 / 255, blue: 160 / 255),
+                         Color(red: 27 / 255, green: 45 / 255, blue: 108 / 255),
+                         Color(red: 17 / 255, green: 28 / 255, blue: 67 / 255)],
                 startPoint: .topTrailing, endPoint: .bottomLeading
             ))
-            .overlay(alignment: .topTrailing) {
-                Circle().strokeBorder(.white.opacity(0.55), lineWidth: 1)
-                    .frame(width: 235)
-                    .offset(x: 73, y: -72)
-                    .accessibilityHidden(true)
-            }
-            .clipShape(shape)
+            .overlay { shape.strokeBorder(.white.opacity(0.18), lineWidth: 1) }
         }
+    }
+
+    private func weatherStatus<Accessory: View>(
+        _ title: String, animates: Bool = false, @ViewBuilder accessory: () -> Accessory
+    ) -> some View {
+        VStack(spacing: 10) {
+            WeatherArtwork(image: "weather_badge_partly_cloudy", size: 100, animates: animates)
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(weatherTint)
+            accessory()
+        }
+        .frame(maxWidth: .infinity, minHeight: 140)
     }
 
     private func temperature(_ weather: HomeWeather) -> some View {
@@ -161,41 +179,37 @@ struct HomeView: View {
                 .accessibilityLabel("현재 기온 \(weather.temperature)도")
             Text(weather.conditionDisplay.title)
                 .font(.subheadline.weight(.medium))
+                .foregroundStyle(weatherTint)
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
     private func weatherIcon(_ weather: HomeWeather) -> some View {
-        Image(systemName: weather.conditionDisplay.icon)
-            .font(.system(size: 36, weight: .medium))
-            .foregroundStyle(ink)
-            .frame(width: 76, height: 76)
-            .background(.white.opacity(0.65), in: Circle())
-            .accessibilityHidden(true)
+        WeatherArtwork(image: weather.conditionDisplay.image, size: 150, animates: true)
     }
 
     private func weatherMetric(_ title: String, value: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).font(.caption.weight(.medium))
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(weatherTint)
             Text(value).font(.title3.weight(.semibold))
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 15))
+        .background(.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 15))
         .accessibilityElement(children: .combine)
     }
 
     private func attribution(_ weather: HomeWeather) -> some View {
         Link(destination: weather.attributionUrl) {
             AsyncImage(url: weather.logoUrl) { image in
-                image.resizable().scaledToFit().frame(maxWidth: 105, maxHeight: 14)
+                image.resizable().scaledToFit().frame(width: 92, height: 13, alignment: .trailing)
             } placeholder: {
                 Text("Apple Weather").font(.caption2).foregroundStyle(.white)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(ink, in: Capsule())
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel("Apple Weather 날씨 출처")
     }
@@ -204,9 +218,9 @@ struct HomeView: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: "tshirt")
                 .font(.headline)
-                .foregroundStyle(ink)
+                .foregroundStyle(FitcommitDesign.primaryDark)
                 .frame(width: 42, height: 42)
-                .background(Color(red: 0.98, green: 0.91, blue: 0.78), in: RoundedRectangle(cornerRadius: 12))
+                .background(FitcommitDesign.primarySoft, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 7) {
                 Text("오늘의 옷차림").font(.headline)
@@ -235,6 +249,84 @@ struct HomeView: View {
             loadedPlace = place
             loadFailed = true
         }
+    }
+}
+
+private struct WeatherArtwork: View {
+    let image: String
+    let size: CGFloat
+    let animates: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var playTap = false
+
+    private struct Motion {
+        var mascotOffset = 0.0
+        var mascotOpacity = 1.0
+        var badgeScale = 1.0
+        var sparkOpacity = 0.0
+    }
+
+    var body: some View {
+        Group {
+            if animates && !reduceMotion {
+                Self.artwork(image: image, size: size, motion: Motion())
+                    .keyframeAnimator(initialValue: Motion(), trigger: playTap) { _, motion in
+                        Self.artwork(image: image, size: size, motion: motion)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.mascotOffset) {
+                            MoveKeyframe(0.12)
+                            CubicKeyframe(0, duration: 0.24)
+                            CubicKeyframe(-0.075, duration: 0.14)
+                            SpringKeyframe(0, duration: 0.30)
+                        }
+                        KeyframeTrack(\.mascotOpacity) {
+                            MoveKeyframe(0)
+                            LinearKeyframe(1, duration: 0.2)
+                        }
+                        KeyframeTrack(\.badgeScale) {
+                            LinearKeyframe(1, duration: 0.24)
+                            CubicKeyframe(0.92, duration: 0.14)
+                            SpringKeyframe(1, duration: 0.30)
+                        }
+                        KeyframeTrack(\.sparkOpacity) {
+                            LinearKeyframe(0, duration: 0.34)
+                            LinearKeyframe(1, duration: 0.04)
+                            LinearKeyframe(0, duration: 0.23)
+                        }
+                    }
+                    .task(id: image) { playTap.toggle() }
+            } else {
+                Self.artwork(image: image, size: size, motion: Motion())
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private nonisolated static func artwork(image: String, size: CGFloat, motion: Motion) -> some View {
+        ZStack(alignment: .topLeading) {
+            Image(image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.75, height: size * 0.75)
+                .scaleEffect(motion.badgeScale)
+                .position(x: size * 0.38, y: size * 0.41)
+
+            Image("weather_fitcommit_mascot")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.54, height: size * 0.54)
+                .position(x: size * (0.73 + motion.mascotOffset), y: size * 0.70)
+                .opacity(motion.mascotOpacity)
+
+            Image(systemName: "sparkle")
+                .font(.system(size: size * 0.14, weight: .semibold))
+                .foregroundStyle(Color(red: 1, green: 0.88, blue: 0.65))
+                .position(x: size * 0.59, y: size * 0.59)
+                .opacity(motion.sparkOpacity)
+        }
+        .clipped()
     }
 }
 

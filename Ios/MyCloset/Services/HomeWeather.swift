@@ -16,16 +16,19 @@ struct HomeWeather: Decodable {
     let attributionUrl: URL
     let logoUrl: URL
 
-    var conditionDisplay: (title: String, icon: String) {
+    var conditionDisplay: (title: String, image: String) {
         switch condition {
-        case "Clear", "MostlyClear": ("맑음", "sun.max")
-        case "PartlyCloudy": ("구름 조금", "cloud.sun")
-        case "MostlyCloudy", "Cloudy": ("흐림", "cloud")
-        case "Foggy", "Haze": ("안개 또는 연무", "cloud.fog")
-        case "Drizzle", "Rain", "HeavyRain", "SunShowers": ("비", "cloud.rain")
-        case "Thunderstorms", "ScatteredThunderstorms", "IsolatedThunderstorms": ("뇌우", "cloud.bolt.rain")
-        case "Flurries", "Snow", "HeavySnow", "Blizzard", "Sleet", "WintryMix": ("눈 또는 진눈깨비", "cloud.snow")
-        default: ("현재 기온", "thermometer.medium")
+        case "Clear", "MostlyClear": ("맑음", "weather_badge_clear")
+        case "PartlyCloudy": ("구름 조금", "weather_badge_partly_cloudy")
+        case "MostlyCloudy", "Cloudy": ("흐림", "weather_badge_cloudy")
+        case "Foggy", "Haze": ("안개 또는 연무", "weather_badge_fog")
+        case "Breezy", "Windy": ("바람", "weather_badge_wind")
+        case "Drizzle", "Rain", "HeavyRain", "SunShowers": ("비", "weather_badge_rain")
+        case "Thunderstorms", "ScatteredThunderstorms", "IsolatedThunderstorms", "StrongStorms":
+            ("뇌우", "weather_badge_thunder")
+        case "Flurries", "Snow", "HeavySnow", "Blizzard", "Sleet", "WintryMix":
+            ("눈 또는 진눈깨비", "weather_badge_snow")
+        default: ("현재 기온", "weather_badge_cloudy")
         }
     }
 

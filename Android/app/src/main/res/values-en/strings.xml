@@ -367,8 +367,8 @@
     <string name="weather_location_failed">Couldn’t find your location. Check whether location services are on.</string>
     <string name="weather_failed">Couldn’t load the weather.</string>
     <string name="weather_retry">Try again</string>
-    <string name="weather_feels">Feels like %1$d°</string>
-    <string name="weather_rain_chance">Peak chance of precipitation in the next 6 hours: %1$d%%</string>
+    <string name="weather_feels">Feels like</string>
+    <string name="weather_rain_chance">Precipitation · 6 hr</string>
     <string name="weather_attribution">Apple Weather data sources</string>
     <string name="weather_outfit">Today’s outfit tip</string>
     <string name="weather_open_closet">Open wardrobe</string>
@@ -384,6 +384,7 @@
     <string name="weather_rain">Rain</string>
     <string name="weather_thunder">Thunderstorms</string>
     <string name="weather_snow">Snow or sleet</string>
+    <string name="weather_wind">Windy</string>
     <string name="weather_current">Current temperature</string>
     <string name="weather_permission_hint">Allow location access to see the weather near you.</string>
     <string name="weather_open_settings">Open location settings</string>

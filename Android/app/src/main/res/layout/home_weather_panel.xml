@@ -5,26 +5,31 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_home_weather"
         android:orientation="vertical"
-        android:padding="22dp">
+        android:paddingStart="22dp"
+        android:paddingTop="22dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/weatherPlace"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_weather_chip"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
+            android:paddingHorizontal="11dp"
+            android:paddingVertical="7dp"
             android:text="@string/weather_today"
-            android:textColor="#142947"
-            android:textSize="15sp"
+            android:textColor="@color/weather_secondary"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <LinearLayout
+            android:id="@+id/weatherHero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="14dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -34,123 +39,180 @@
 
                 <TextView
                     android:id="@+id/weatherTemperature"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="57sp"
+                    android:autoSizeMinTextSize="24sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
-                    android:textColor="#142947"
-                    android:textSize="57sp"
-                    android:visibility="gone" />
+                    android:maxLines="1"
+                    android:minHeight="64dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="57sp" />
 
                 <TextView
                     android:id="@+id/weatherCondition"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#324E74"
+                    android:textColor="@color/weather_secondary"
                     android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <TextView
+            <com.fitcommit.app.views.WeatherArtworkView
                 android:id="@+id/weatherSymbol"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
+                android:layout_width="0dp"
+                android:layout_height="150dp"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/bg_weather_chip"
-                android:gravity="center"
-                android:importantForAccessibility="no"
-                android:textColor="#234477"
-                android:textSize="34sp"
-                android:visibility="gone" />
+                android:layout_weight="0.9"
+                android:importantForAccessibility="no" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/weatherMetrics"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:orientation="vertical"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal"
             android:visibility="gone">
 
-            <TextView
-                android:id="@+id/weatherDetails"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:background="@drawable/bg_weather_chip"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
-                android:textColor="#142947"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:orientation="vertical"
+                android:padding="12dp">
 
-            <TextView
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/weather_feels"
+                    android:textColor="@color/weather_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/weatherDetails"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/weatherRainMetric"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_weather_chip"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
-                android:textColor="#142947"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/weather_rain_chance"
+                    android:textColor="@color/weather_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/weatherRainValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/weatherStatus"
+        <LinearLayout
+            android:id="@+id/weatherStatusGroup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:text="@string/weather_locating"
-            android:textColor="#324E74"
-            android:textSize="14sp" />
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:minHeight="156dp"
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
 
-        <Button
-            android:id="@+id/weatherRetry"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_weather_chip"
-            android:minHeight="48dp"
-            android:paddingHorizontal="12dp"
-            android:text="@string/weather_retry"
-            android:textAllCaps="false"
-            android:textColor="#142947"
-            android:visibility="gone" />
+            <com.fitcommit.app.views.WeatherArtworkView
+                android:id="@+id/weatherStatusArtwork"
+                android:layout_width="100dp"
+                android:layout_height="100dp"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/weatherStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center"
+                android:text="@string/weather_locating"
+                android:textColor="@color/weather_secondary"
+                android:textSize="15sp" />
+
+            <ProgressBar
+                android:id="@+id/weatherProgress"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginTop="10dp"
+                android:importantForAccessibility="no"
+                android:indeterminateTint="@color/weather_secondary" />
+
+            <Button
+                android:id="@+id/weatherRetry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_weather_chip"
+                android:minHeight="48dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/weather_retry"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <FrameLayout
             android:id="@+id/weatherAttribution"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
+            android:layout_gravity="end"
             android:clickable="true"
             android:contentDescription="@string/weather_attribution"
             android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
             android:visibility="gone">
-            <FrameLayout
+
+            <TextView
+                android:id="@+id/weatherAttributionText"
                 android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:layout_gravity="center_vertical"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical|end"
                 android:background="@drawable/bg_weather_attribution"
-                android:paddingHorizontal="9dp">
-                <TextView
-                    android:id="@+id/weatherAttributionText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:text="Apple Weather"
-                    android:textColor="@android:color/white"
-                    android:textSize="11sp" />
-                <ImageView
-                    android:id="@+id/weatherLogo"
-                    android:layout_width="105dp"
-                    android:layout_height="14dp"
-                    android:layout_gravity="center_vertical|start"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitStart"
-                    android:visibility="gone" />
-            </FrameLayout>
+                android:importantForAccessibility="no"
+                android:paddingHorizontal="4dp"
+                android:text="Apple Weather"
+                android:textColor="@android:color/white"
+                android:textSize="11sp" />
+
+            <ImageView
+                android:id="@+id/weatherLogo"
+                android:layout_width="92dp"
+                android:layout_height="13dp"
+                android:layout_gravity="center_vertical|end"
+                android:importantForAccessibility="no"
+                android:scaleType="fitEnd"
+                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 
@@ -169,7 +231,7 @@
             android:importantForAccessibility="no"
             android:padding="9dp"
             android:src="@drawable/ic_garment"
-            android:tint="#142947" />
+            android:tint="@color/fit_primary_dark" />
 
         <LinearLayout
             android:layout_width="0dp"

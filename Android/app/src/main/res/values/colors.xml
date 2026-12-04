@@ -12,4 +12,5 @@
     <color name="fit_border">#E7E7E2</color>
     <color name="fit_danger">#E65353</color>
     <color name="fit_on_dark">#FFFFFFFF</color>
+    <color name="weather_secondary">#DCE6FF</color>
 </resources>

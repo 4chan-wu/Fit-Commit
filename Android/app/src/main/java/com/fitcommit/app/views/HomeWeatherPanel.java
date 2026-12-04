@@ -53,14 +53,15 @@ public final class HomeWeatherPanel extends LinearLayout {
     private static final MediaType JSON = MediaType.get("application/json");
 
     private final SharedPreferences settings;
-    private final TextView title, temperature, conditionText, symbol, details, rainMetric, status, tip;
-    private final View metrics, retry, attribution, attributionText;
+    private final TextView title, temperature, conditionText, details, rainValue, status, tip;
+    private final View hero, metrics, rainMetric, statusGroup, progress, retry, attribution, attributionText;
+    private final WeatherArtworkView symbol, statusArtwork;
     private final ImageView logo;
     private Place place;
     private Uri sources;
     private Call weatherCall, logoCall;
     private CancellationSignal locationSignal;
-    private boolean waitingForLocation, permissionRequested, waitingForSettings;
+    private boolean waitingForLocation, permissionRequested, waitingForSettings, loadingArtwork;
 
     public HomeWeatherPanel(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -70,11 +71,16 @@ public final class HomeWeatherPanel extends LinearLayout {
         title = findViewById(R.id.weatherPlace);
         temperature = findViewById(R.id.weatherTemperature);
         conditionText = findViewById(R.id.weatherCondition);
+        hero = findViewById(R.id.weatherHero);
         symbol = findViewById(R.id.weatherSymbol);
+        statusArtwork = findViewById(R.id.weatherStatusArtwork);
         details = findViewById(R.id.weatherDetails);
         rainMetric = findViewById(R.id.weatherRainMetric);
+        rainValue = findViewById(R.id.weatherRainValue);
         metrics = findViewById(R.id.weatherMetrics);
+        statusGroup = findViewById(R.id.weatherStatusGroup);
         status = findViewById(R.id.weatherStatus);
+        progress = findViewById(R.id.weatherProgress);
         retry = findViewById(R.id.weatherRetry);
         attribution = findViewById(R.id.weatherAttribution);
         attributionText = findViewById(R.id.weatherAttributionText);
@@ -109,6 +115,7 @@ public final class HomeWeatherPanel extends LinearLayout {
     @Override protected void onDetachedFromWindow() {
         cancelLocation();
         cancelWeather();
+        loadingArtwork = false;
         super.onDetachedFromWindow();
     }
 
@@ -139,7 +146,7 @@ public final class HomeWeatherPanel extends LinearLayout {
 
     private void showLocationFailure(boolean permissionDenied) {
         waitingForSettings = permissionDenied;
-        showStatus(permissionDenied ? R.string.weather_permission_hint : R.string.weather_location_failed);
+        showStatus(permissionDenied ? R.string.weather_permission_hint : R.string.weather_location_failed, false);
         ((TextView) retry).setText(permissionDenied ? R.string.weather_open_settings : R.string.weather_retry);
         retry.setVisibility(VISIBLE);
     }
@@ -150,8 +157,7 @@ public final class HomeWeatherPanel extends LinearLayout {
         cancelLocation();
         cancelWeather();
         waitingForLocation = true;
-        retry.setVisibility(GONE);
-        showStatus(R.string.weather_locating);
+        showStatus(R.string.weather_locating, true);
         final CancellationSignal signal = new CancellationSignal();
         locationSignal = signal;
         try {
@@ -202,22 +208,25 @@ public final class HomeWeatherPanel extends LinearLayout {
         logoCall = null;
     }
 
-    private void showStatus(int message) {
+    private void showStatus(int message, boolean loading) {
+        symbol.stopTap();
+        hero.setVisibility(GONE);
+        metrics.setVisibility(GONE);
+        tip.setText(R.string.weather_tip_pending);
+        attribution.setVisibility(GONE);
+        retry.setVisibility(GONE);
+        progress.setVisibility(loading ? VISIBLE : GONE);
         status.setText(message);
-        status.setVisibility(VISIBLE);
+        statusGroup.setVisibility(VISIBLE);
+        if (loading && !loadingArtwork) statusArtwork.playTap();
+        if (!loading) statusArtwork.stopTap();
+        loadingArtwork = loading;
     }
 
     private void loadWeather() {
         cancelWeather();
         if (place == null) return;
-        temperature.setVisibility(GONE);
-        conditionText.setVisibility(GONE);
-        symbol.setVisibility(GONE);
-        metrics.setVisibility(GONE);
-        tip.setText(R.string.weather_tip_pending);
-        attribution.setVisibility(GONE);
-        retry.setVisibility(GONE);
-        showStatus(R.string.weather_loading);
+        showStatus(R.string.weather_loading, true);
         String token = new TokenManager(getContext()).getAccessToken();
         try {
             if (token == null || !ApiClient.isConfigured()) throw new IllegalStateException();
@@ -258,23 +267,25 @@ public final class HomeWeatherPanel extends LinearLayout {
     }
 
     private void showFailure() {
-        showStatus(R.string.weather_failed);
+        showStatus(R.string.weather_failed, false);
         ((TextView) retry).setText(R.string.weather_retry);
         retry.setVisibility(VISIBLE);
     }
 
     private void showWeather(int degrees, int feels, Integer rain, String condition, int advice, Uri link, Uri mark) {
-        status.setVisibility(GONE);
+        statusArtwork.stopTap();
+        loadingArtwork = false;
+        statusGroup.setVisibility(GONE);
         temperature.setText(getContext().getString(R.string.weather_degrees, degrees));
-        temperature.setVisibility(VISIBLE);
-        conditionText.setText(conditionLabel(condition));
-        conditionText.setVisibility(VISIBLE);
-        symbol.setText(weatherSymbol(condition));
-        symbol.setVisibility(VISIBLE);
-        details.setText(getContext().getString(R.string.weather_feels, feels));
+        int label = conditionLabel(condition);
+        conditionText.setText(label);
+        symbol.setBadge(weatherIcon(label));
+        hero.setVisibility(VISIBLE);
+        symbol.playTap();
+        details.setText(getContext().getString(R.string.weather_degrees, feels));
         metrics.setVisibility(VISIBLE);
         rainMetric.setVisibility(rain == null ? GONE : VISIBLE);
-        if (rain != null) rainMetric.setText(getContext().getString(R.string.weather_rain_chance, rain));
+        if (rain != null) rainValue.setText(getContext().getString(R.string.weather_percent, rain));
         tip.setText(advice);
         sources = link;
         attribution.setVisibility(link == null ? GONE : VISIBLE);
@@ -317,8 +328,10 @@ public final class HomeWeatherPanel extends LinearLayout {
             case "PartlyCloudy": return R.string.weather_partly_cloudy;
             case "MostlyCloudy": case "Cloudy": return R.string.weather_cloudy;
             case "Foggy": case "Haze": return R.string.weather_fog;
+            case "Breezy": case "Windy": return R.string.weather_wind;
             case "Drizzle": case "Rain": case "HeavyRain": case "SunShowers": return R.string.weather_rain;
-            case "Thunderstorms": case "ScatteredThunderstorms": case "IsolatedThunderstorms": return R.string.weather_thunder;
+            case "Thunderstorms": case "ScatteredThunderstorms": case "IsolatedThunderstorms":
+            case "StrongStorms": return R.string.weather_thunder;
             case "Flurries": case "Snow": case "HeavySnow": case "Blizzard": case "Sleet": case "WintryMix": return R.string.weather_snow;
             default: return R.string.weather_current;
         }
@@ -383,13 +396,15 @@ public final class HomeWeatherPanel extends LinearLayout {
         return value.endsWith("읍") || value.endsWith("면") || value.endsWith("동");
     }
 
-    private static String weatherSymbol(String condition) {
-        int label = conditionLabel(condition);
-        if (label == R.string.weather_clear) return "☀";
-        if (label == R.string.weather_rain) return "☂";
-        if (label == R.string.weather_thunder) return "ϟ";
-        if (label == R.string.weather_snow) return "❄";
-        return "☁";
+    private static int weatherIcon(int label) {
+        if (label == R.string.weather_clear) return R.drawable.weather_badge_clear;
+        if (label == R.string.weather_partly_cloudy) return R.drawable.weather_badge_partly_cloudy;
+        if (label == R.string.weather_rain) return R.drawable.weather_badge_rain;
+        if (label == R.string.weather_thunder) return R.drawable.weather_badge_thunder;
+        if (label == R.string.weather_snow) return R.drawable.weather_badge_snow;
+        if (label == R.string.weather_fog) return R.drawable.weather_badge_fog;
+        if (label == R.string.weather_wind) return R.drawable.weather_badge_wind;
+        return R.drawable.weather_badge_cloudy;
     }
 
     private static final class Place {
