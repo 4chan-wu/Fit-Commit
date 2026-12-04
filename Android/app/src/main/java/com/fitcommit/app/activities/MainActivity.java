@@ -1,8 +1,10 @@
 package com.fitcommit.app.activities;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.transition.ChangeBounds;
@@ -38,6 +40,7 @@ import com.fitcommit.app.services.TokenManager;
 import com.fitcommit.app.utils.ColorSearchUtils;
 import com.fitcommit.app.utils.LanguageManager;
 import com.fitcommit.app.utils.UiUtils;
+import com.fitcommit.app.views.HomeWeatherPanel;
 
 import java.io.File;
 import java.text.Collator;
@@ -190,10 +193,17 @@ public class MainActivity extends Activity {
         currentScreen = "home";
         setSelectedTab(tabHome);
         View view = inflate(R.layout.screen_home);
-        view.findViewById(R.id.newClothingButton).setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            openAddClothingWithCamera();
-        });
+        view.findViewById(R.id.openClosetButton).setOnClickListener(v -> showCloset());
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == HomeWeatherPanel.LOCATION_REQUEST && contentFrame != null) {
+            HomeWeatherPanel panel = contentFrame.findViewById(R.id.homeWeatherPanel);
+            if (panel != null) panel.onLocationPermissionResult(
+                    checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+        }
     }
 
     /**

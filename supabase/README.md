@@ -41,3 +41,14 @@ AI 채팅은 서버에서 기본적으로 비활성화됨. 공개하기 전에
 `Backend/app/db/ai_chat_launch_hardening_migration.sql`을 적용하고, 클라이언트의 메시지 직접 쓰기가
 거부되는지 확인함. 활성화는 `AI_CHAT_ENABLED=true`를 별도로 설정했을 때에만 이뤄짐.
 초기 호출 한도는 계정당 분당 5회, 전체 UTC 하루 500회이며 초과 시 OpenAI에 요청을 보내지 않음.
+
+## 홈 날씨
+
+iOS와 Android는 동일한 `home-weather` Edge Function을 호출함. Apple Developer에서 WeatherKit
+Service ID와 키를 만든 후 Supabase Secrets에 `WEATHERKIT_TEAM_ID`, `WEATHERKIT_SERVICE_ID`,
+`WEATHERKIT_KEY_ID`, `WEATHERKIT_PRIVATE_KEY`를 설정하고 `supabase functions deploy home-weather`로 배포함.
+개인 키는 PEM 형식으로 서버에만 저장함.
+
+현재 위치는 사용자가 요청한 경우에만 조회함. 앱이 소수점 둘째 자리로 반올림한 좌표를 함수에 보내며,
+좌표와 계정을 운영 DB에 기록하지 않음. 수동 선택은 기기에 도시 ID만 저장함. 서버는 Apple 응답의
+만료 시각을 넘기지 않는 짧은 메모리 캐시와 인스턴스별 호출 제한을 사용함.

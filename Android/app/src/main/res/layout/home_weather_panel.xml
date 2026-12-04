@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/bg_home_weather"
+        android:padding="20dp">
+
+        <TextView android:id="@+id/weatherPlace" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/weather_today"
+            android:textColor="@android:color/white" android:textSize="16sp" android:textStyle="bold" />
+
+        <TextView android:id="@+id/weatherTemperature" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:textColor="@android:color/white" android:textSize="32sp" android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView android:id="@+id/weatherDetails" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:textColor="@android:color/white" android:textSize="14sp" android:visibility="gone" />
+
+        <TextView android:id="@+id/weatherStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite" android:text="@string/weather_choose_location"
+            android:textColor="@android:color/white" android:textSize="14sp" />
+
+        <Button android:id="@+id/weatherRetry" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:background="@android:color/transparent" android:textAllCaps="false"
+            android:text="@string/weather_retry" android:textColor="@android:color/white" android:visibility="gone" />
+
+        <FrameLayout android:id="@+id/weatherAttribution" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:focusable="true" android:clickable="true"
+            android:contentDescription="@string/weather_attribution" android:visibility="gone">
+            <TextView android:id="@+id/weatherAttributionText" android:layout_width="wrap_content"
+                android:layout_height="match_parent" android:gravity="center_vertical"
+                android:text="Apple Weather" android:textColor="@android:color/white" android:textSize="12sp" />
+            <ImageView android:id="@+id/weatherLogo" android:layout_width="120dp" android:layout_height="20dp"
+                android:layout_gravity="center_vertical|start" android:scaleType="fitStart"
+                android:importantForAccessibility="no" android:visibility="gone" />
+        </FrameLayout>
+
+        <Button android:id="@+id/weatherUseLocation" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:background="@android:color/transparent" android:textAllCaps="false"
+            android:text="@string/weather_use_location" android:textColor="@android:color/white" />
+
+        <Button android:id="@+id/weatherChooseCity" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:background="@android:color/transparent" android:textAllCaps="false"
+            android:text="@string/weather_choose_city" android:textColor="@android:color/white" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/weatherTipCard" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="14dp"
+        android:orientation="vertical" android:background="@drawable/bg_card" android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/weather_outfit" android:textColor="@color/fit_text" android:textStyle="bold" />
+        <TextView android:id="@+id/weatherTip" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:textColor="@color/fit_text_secondary" />
+    </LinearLayout>
+</merge>
