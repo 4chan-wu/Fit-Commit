@@ -77,25 +77,14 @@
             android:paddingVertical="19dp">
 
             <TextView
-                android:id="@+id/outfitTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
                 android:gravity="center"
                 android:text="@string/home_outfit_title"
-                android:textColor="@color/fit_text"
+                android:textColor="@color/fit_primary_dark"
                 android:textSize="23sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/outfitDescription"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="9dp"
-                android:gravity="center"
-                android:text="@string/home_outfit_loading"
-                android:textColor="@color/fit_text_secondary"
-                android:textSize="14sp" />
 
             <Button
                 android:id="@+id/outfitCloset"
@@ -107,46 +96,8 @@
                 android:minHeight="44dp"
                 android:paddingHorizontal="22dp"
                 android:paddingVertical="10dp"
-                android:text="@string/weather_open_closet"
+                android:text="@string/home_outfit_action"
                 android:textSize="14sp" />
         </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/outfitSelection"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:background="@drawable/bg_card"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/outfitPieces"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-
-        <Button
-            android:id="@+id/outfitAction"
-            style="@style/FitButton.Secondary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:minHeight="44dp"
-            android:text="@string/home_outfit_wear"
-            android:textColor="@color/fit_primary_dark"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/outfitReuse"
-            style="@style/FitButton.Base"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackground"
-            android:minHeight="44dp"
-            android:text="@string/home_outfit_reuse"
-            android:textColor="@color/fit_primary_dark"
-            android:visibility="gone" />
     </LinearLayout>
 </merge>

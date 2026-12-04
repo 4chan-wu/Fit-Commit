@@ -202,9 +202,10 @@
 				};
 			};
 			buildConfigurationList = 6417C98B2FA1C2C600AA1B74 /* Build configuration list for PBXProject "MyCloset" */;
-			developmentRegion = en;
+			developmentRegion = ko;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				ko,
 				en,
 				Base,
 			);

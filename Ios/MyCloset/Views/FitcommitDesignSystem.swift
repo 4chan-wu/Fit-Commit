@@ -10,6 +10,9 @@ enum FitcommitDesign {
     static let primary = Color(red: 49 / 255, green: 94 / 255, blue: 1)
     static let primaryDark = Color(red: 33 / 255, green: 69 / 255, blue: 199 / 255)
     static let primarySoft = Color(red: 233 / 255, green: 238 / 255, blue: 1)
+    static let cardTitle = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(FitcommitDesign.primarySoft) : UIColor(FitcommitDesign.primaryDark)
+    })
     static let canvas = Color(
         uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark

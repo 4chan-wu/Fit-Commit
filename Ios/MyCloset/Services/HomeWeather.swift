@@ -1,6 +1,7 @@
 import Combine
 import CoreLocation
 import Foundation
+import SwiftUI
 
 struct WeatherPlace: Hashable {
     let latitude: Double
@@ -11,12 +12,12 @@ struct HomeWeather: Decodable {
     let temperature: Int
     let feelsLike: Int
     let rainChance: Int?
+    let dayRange: Int?
     let condition: String
-    let tip: String
     let attributionUrl: URL
     let logoUrl: URL
 
-    var conditionDisplay: (title: String, image: String) {
+    var conditionDisplay: (title: LocalizedStringKey, image: String) {
         switch condition {
         case "Clear", "MostlyClear": ("맑음", "weather_badge_clear")
         case "PartlyCloudy": ("구름 조금", "weather_badge_partly_cloudy")
@@ -32,17 +33,35 @@ struct HomeWeather: Decodable {
         }
     }
 
-    var outfitTip: String {
-        switch tip {
-        case "rain": "비에 대비해 작은 우산과 잘 마르는 신발을 챙겨보세요."
-        case "cold": "따뜻한 외투에 니트나 목도리를 더해보세요."
-        case "cool": "가볍게 걸칠 수 있는 재킷이나 카디건을 추천해요."
-        case "hot": "통기성이 좋은 얇은 옷을 골라보세요."
-        default: "가벼운 상의에 필요할 때 걸칠 얇은 겉옷을 챙겨보세요."
+    var summary: LocalizedStringKey {
+        switch condition {
+        case "Flurries", "Snow", "HeavySnow", "Blizzard", "Sleet", "WintryMix":
+            return "눈이나 진눈깨비가 내려요. 미끄러운 길을 조심하세요."
+        case "Drizzle", "Rain", "HeavyRain", "SunShowers", "Thunderstorms",
+             "ScatteredThunderstorms", "IsolatedThunderstorms", "StrongStorms":
+            return "비가 내려요. 외출할 때 우산을 챙기세요."
+        default: break
         }
+        if (rainChance ?? 0) >= 50 {
+            return temperature <= 1
+                ? "앞으로 6시간 안에 비나 눈이 올 수 있어요."
+                : "앞으로 6시간 안에 비가 올 수 있어요. 우산을 챙기세요."
+        }
+        if let dayRange, dayRange >= 10 {
+            return "오늘 일교차가 \(dayRange)°예요. 겹쳐 입을 옷을 챙기세요."
+        }
+        if feelsLike <= 5 { return "체감온도가 낮아요. 외출할 때 따뜻하게 입으세요." }
+        if feelsLike <= 17 { return "조금 쌀쌀해요. 가볍게 걸칠 겉옷을 챙기세요." }
+        if feelsLike >= 27 { return "체감온도가 높아요. 외출할 때 물을 챙기세요." }
+        return "지금은 가벼운 옷차림으로 나가기 좋아요."
     }
 
     static func fetch(for place: WeatherPlace) async throws -> Self {
+        struct WeatherRequest: Encodable {
+            let latitude: Double
+            let longitude: Double
+            let timeZone: String
+        }
         guard let base = SupabaseConfiguration.projectURL, let key = SupabaseConfiguration.anonKey,
               let token = try await AuthenticationManager.shared.validAccessToken() else {
             throw URLError(.userAuthenticationRequired)
@@ -52,10 +71,11 @@ struct HomeWeather: Decodable {
         request.setValue(key, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode([
-            "latitude": (place.latitude * 100).rounded() / 100,
-            "longitude": (place.longitude * 100).rounded() / 100
-        ])
+        request.httpBody = try JSONEncoder().encode(WeatherRequest(
+            latitude: (place.latitude * 100).rounded() / 100,
+            longitude: (place.longitude * 100).rounded() / 100,
+            timeZone: TimeZone.autoupdatingCurrent.identifier
+        ))
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
             throw URLError(.badServerResponse)

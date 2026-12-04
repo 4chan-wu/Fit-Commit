@@ -19,33 +19,27 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <Space
-                android:layout_width="104dp"
-                android:layout_height="1dp" />
-
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:gravity="center_horizontal"
+                android:gravity="start"
                 android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    style="@style/FitPageHeading"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:includeFontPadding="false"
-                    android:text="@string/ui_076"
-                    android:textColor="@color/fit_text"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
+                    android:text="@string/ui_076" />
 
                 <TextView
                     android:id="@+id/closetCountText"
                     style="@style/FitCaption"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="@string/ui_096" />
+                    android:text="@string/ui_096"
+                    android:textAlignment="viewStart" />
             </LinearLayout>
 
             <ImageView

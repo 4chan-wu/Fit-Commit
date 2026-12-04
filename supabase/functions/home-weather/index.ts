@@ -11,9 +11,12 @@ type AppleWeather = {
     metadata?: { expireTime?: string; attributionURL?: string };
   };
   forecastHourly?: { hours?: { forecastStart: string; precipitationChance?: number }[] };
+  forecastDaily?: {
+    days?: { forecastStart: string; forecastEnd: string; temperatureMin?: number; temperatureMax?: number }[];
+  };
 };
 type Weather = {
-  temperature: number; feelsLike: number; rainChance: number | null; condition: string;
+  temperature: number; feelsLike: number; rainChance: number | null; dayRange: number | null; condition: string;
   tip: "rain" | "cold" | "cool" | "hot" | "mild"; attributionUrl: string; logoUrl: string;
 };
 const cache = new Map<string, { expires: number; value: Weather }>();
@@ -96,14 +99,37 @@ async function weatherMark(bearer: string) {
   return logo.href;
 }
 
-async function fetchWeather(lat: string, lon: string, cacheKey: string): Promise<Weather> {
+function forecastTimeZone(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 64 || !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(value)) return;
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    // The hourly forecast is still available for clients without a supported zone.
+  }
+}
+
+async function fetchWeather(lat: string, lon: string, cacheKey: string, timeZone?: string): Promise<Weather> {
   const bearer = await appleToken();
   const url = new URL(`/api/v1/weather/ko/${lat}/${lon}`, apple);
-  url.searchParams.set("dataSets", "currentWeather,forecastHourly");
-  const [response, logoUrl] = await Promise.all([
-    fetch(url, { headers: { Authorization: "Bearer " + bearer }, signal: AbortSignal.timeout(6000) }),
-    weatherMark(bearer),
-  ]);
+  const fetchForecast = () => fetch(url, {
+    headers: { Authorization: "Bearer " + bearer }, signal: AbortSignal.timeout(6000),
+  });
+  const hourlyDataSets = "currentWeather,forecastHourly";
+  url.searchParams.set("dataSets", hourlyDataSets);
+  if (timeZone) {
+    url.searchParams.set("dataSets", hourlyDataSets + ",forecastDaily");
+    url.searchParams.set("timezone", timeZone);
+    url.searchParams.set("hourlyEnd", new Date(Date.now() + 7 * hour).toISOString());
+    url.searchParams.set("dailyEnd", new Date(Date.now() + 48 * hour).toISOString());
+  }
+  const [initialResponse, logoUrl] = await Promise.all([fetchForecast(), weatherMark(bearer)]);
+  let response = initialResponse;
+  if (timeZone && response.status === 400) {
+    await response.body?.cancel().catch(() => {});
+    url.search = "";
+    url.searchParams.set("dataSets", hourlyDataSets);
+    response = await fetchForecast();
+  }
   if (!response.ok) throw new Error("WeatherKit forecast unavailable");
   const data: AppleWeather = await response.json();
   const current = data.currentWeather;
@@ -115,10 +141,17 @@ async function fetchWeather(lat: string, lon: string, cacheKey: string): Promise
   }).map((entry) => entry.precipitationChance).filter(numeric);
   const rainChance = probabilities.length ? Math.round(100 * Math.max(0, Math.min(1, Math.max(...probabilities)))) : null;
   const feelsLike = Math.round(current.temperatureApparent);
+  const today = data.forecastDaily?.days?.find((day) =>
+    Date.parse(day.forecastStart) <= now && now < Date.parse(day.forecastEnd)
+  );
+  const dayRange = numeric(today?.temperatureMax) && numeric(today.temperatureMin) &&
+      today.temperatureMax >= today.temperatureMin
+    ? Math.round(today.temperatureMax - today.temperatureMin) : null;
   const value: Weather = {
     temperature: Math.round(current.temperature),
     feelsLike,
     rainChance,
+    dayRange,
     condition: current.conditionCode ?? "",
     tip: (rainChance ?? 0) >= 50 ? "rain" : feelsLike <= 5 ? "cold" : feelsLike <= 17 ? "cool" : feelsLike >= 27 ? "hot" : "mild",
     attributionUrl: current.metadata?.attributionURL?.startsWith("https://weatherkit.apple.com/")
@@ -127,7 +160,8 @@ async function fetchWeather(lat: string, lon: string, cacheKey: string): Promise
   };
   const expiry = Date.parse(current.metadata?.expireTime ?? "");
   if (cache.size >= 128) cache.delete(cache.keys().next().value!);
-  cache.set(cacheKey, { value, expires: Math.min(now + 5 * 60000, Number.isFinite(expiry) ? expiry : now) });
+  const dayEnd = today ? Date.parse(today.forecastEnd) : Infinity;
+  cache.set(cacheKey, { value, expires: Math.min(now + 5 * 60000, Number.isFinite(expiry) ? expiry : now, dayEnd) });
   return value;
 }
 
@@ -147,7 +181,8 @@ Deno.serve(async (req) => {
     // Both clients also round before sending; never store a device's precise coordinates.
     const lat = body.latitude.toFixed(2);
     const lon = body.longitude.toFixed(2);
-    const key = lat + "," + lon;
+    const timeZone = forecastTimeZone("timeZone" in body ? body.timeZone : undefined);
+    const key = lat + "," + lon + ":" + (timeZone ?? "");
     const entry = cache.get(key);
     if (entry && entry.expires > Date.now()) return json(entry.value);
     const existing = pending.get(key);
@@ -155,7 +190,7 @@ Deno.serve(async (req) => {
     if (pending.size >= 12 || !allowUncachedLookup(data.user.id)) {
       return json({ error: "weather_busy" }, 429);
     }
-    const request = fetchWeather(lat, lon, key);
+    const request = fetchWeather(lat, lon, key, timeZone);
     pending.set(key, request);
     try { return json(await request); } finally { pending.delete(key); }
   } catch {

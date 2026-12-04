@@ -51,7 +51,7 @@ struct AICodiLandingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FitcommitDesign.canvas.ignoresSafeArea())
-        .navigationTitle("AI 코디")
+        .fitLocalizedNavigationTitle("AI 코디")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             setTabBarHidden(false)

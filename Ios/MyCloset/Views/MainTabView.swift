@@ -32,7 +32,7 @@ enum FitcommitTab: CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .home:
             return "홈"
@@ -78,7 +78,6 @@ struct MainTabView: View {
 
     @State private var selectedTab: FitcommitTab = .home
     @State private var isTabBarHidden: Bool = false
-    @State private var opensClosetPhotoPicker = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -105,7 +104,6 @@ struct MainTabView: View {
         .animation(reduceMotion ? nil : FitcommitMotion.tabSelection, value: selectedTab)
         .animation(reduceMotion ? nil : FitcommitMotion.tabVisibility, value: isTabBarHidden)
         .onChange(of: selectedTab) { _, _ in
-            if selectedTab != .closet { opensClosetPhotoPicker = false }
             withAnimation(reduceMotion ? nil : FitcommitMotion.tabVisibility) {
                 isTabBarHidden = false
             }
@@ -129,18 +127,12 @@ struct MainTabView: View {
         switch selectedTab {
         case .home:
             HomeView(accountID: accountID) {
-                opensClosetPhotoPicker = false
-                withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
-                    selectedTab = .closet
-                }
-            } onAddClothing: {
-                opensClosetPhotoPicker = true
                 withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
                     selectedTab = .closet
                 }
             }
         case .closet:
-            ClosetView(opensPhotoLibrary: opensClosetPhotoPicker)
+            ClosetView()
         case .aiChat:
             NavigationStack {
                 AICodiLandingView(isTabBarHidden: $isTabBarHidden)

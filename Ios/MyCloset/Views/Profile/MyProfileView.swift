@@ -7,7 +7,9 @@ struct MyProfileView: View {
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
     @AppStorage("useFaceID") private var useFaceID: Bool = false
     @AppStorage("autoLogin") private var autoLogin: Bool = true
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
     @EnvironmentObject private var authManager: AuthenticationManager
+    @Environment(\.locale) private var locale
     @Environment(\.modelContext) private var modelContext
     @Binding private var isTabBarHidden: Bool
     
@@ -33,6 +35,16 @@ struct MyProfileView: View {
 
                 profileSection(title: "내 활동") {
                     VStack(spacing: 7) {
+                        if let accountID = authManager.currentUserID {
+                            NavigationLink {
+                                BodyMeasurementView(accountID: accountID)
+                            } label: {
+                                ProfileActionRow(title: "내 비율 측정", systemImage: "figure.stand",
+                                                 showsChevron: true)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         Button(action: handleHistoryTapped) {
                             ProfileActionRow(
                                 title: "스캔 히스토리",
@@ -84,6 +96,17 @@ struct MyProfileView: View {
                             }
                             .tint(.accentColor)
                         }
+
+                        if let accountID = authManager.currentUserID {
+                            NavigationLink {
+                                tabBarHiddenDestination { ServiceConnectionsView(accountID: accountID) }
+                            } label: {
+                                ProfileActionRow(
+                                    title: "서비스 연동", systemImage: "link", showsChevron: true
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
 
@@ -97,13 +120,41 @@ struct MyProfileView: View {
                             }
                             .tint(.accentColor)
                         }
+                    }
+                }
 
-                        ProfileCardContainer {
-                            HStack {
-                                Label("앱 버전 정보", systemImage: "info.circle")
-                                Spacer()
-                                Text("2.3.1")
-                                    .foregroundColor(.secondary)
+                Spacer().frame(height: 24)
+
+                profileSection(title: "정보 및 약관") {
+                    VStack(spacing: 7) {
+                        NavigationLink {
+                            tabBarHiddenDestination {
+                                AppLanguageView(selection: $appLanguage)
+                            }
+                        } label: {
+                            ProfileActionRow(title: "언어", systemImage: "globe",
+                                             showsChevron: true, detail: appLanguage.title)
+                        }
+                        .buttonStyle(.plain)
+
+                        NavigationLink {
+                            tabBarHiddenDestination {
+                                PrivacyPolicyView()
+                            }
+                        } label: {
+                            ProfileActionRow(title: "개인정보처리방침", systemImage: "hand.raised",
+                                             showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+
+                        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                            ProfileCardContainer {
+                                HStack {
+                                    Label("앱 버전 정보", systemImage: "info.circle")
+                                    Spacer()
+                                    Text(verbatim: version)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -153,12 +204,14 @@ struct MyProfileView: View {
                 if serverAccountDeleted { authManager.logout() }
             }
         } message: {
-            Text(accountDeletionMessage)
+            Text(AppLanguage.text(accountDeletionMessage, locale: locale))
         }
-        .navigationTitle("마이 페이지")
+        .fitLocalizedNavigationTitle("마이 페이지")
         .navigationDestination(isPresented: $showHistory) {
-            tabBarHiddenDestination {
-                ScanHistoryView()
+            if let accountID = authManager.currentUserID {
+                tabBarHiddenDestination {
+                    ScanHistoryView(accountID: accountID)
+                }
             }
         }
         .onAppear {
@@ -170,7 +223,7 @@ struct MyProfileView: View {
                 handleHistoryTapped() // 알럿에서 다시 시도를 누르면 즉시 재인증 실행
             }
         } message: {
-            Text(authErrorMessage)
+            Text(AppLanguage.text(authErrorMessage, locale: locale))
         }
     }
 
@@ -223,7 +276,7 @@ struct MyProfileView: View {
 
     private var displayNickname: String {
         let nickname = currentUserProfile?.nickname.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return nickname.isEmpty ? "닉네임을 설정해주세요" : nickname
+        return nickname.isEmpty ? AppLanguage.text("닉네임을 설정해주세요", locale: locale) : nickname
     }
 
     private var isNicknameMissing: Bool {
@@ -254,7 +307,7 @@ struct MyProfileView: View {
     }
 
     private func profileSection<Content: View>(
-        title: String,
+        title: LocalizedStringKey,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -279,7 +332,8 @@ struct MyProfileView: View {
             
             // 1. 생체 인식(Face ID) 강제 정책 사용 (.deviceOwnerAuthenticationWithBiometrics)
             if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
-                context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "스캔 히스토리에 접근하기 위해 Face ID 인증이 필요합니다.") { success, _ in
+                let reason = AppLanguage.text("스캔 히스토리에 접근하기 위해 Face ID 인증이 필요합니다.", locale: locale)
+                context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, _ in
                     DispatchQueue.main.async {
                         if success {
                             // 2. 인증 성공 시에만 State를 변경하여 Navigation 작동 (UI 바인딩)
@@ -323,9 +377,10 @@ struct MyProfileView: View {
 }
 
 private struct ProfileActionRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var showsChevron: Bool = false
+    var detail: LocalizedStringKey?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -333,6 +388,13 @@ private struct ProfileActionRow: View {
                 .foregroundColor(.primary)
 
             Spacer()
+
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
 
             if showsChevron {
                 Image(systemName: "chevron.right")
@@ -342,7 +404,7 @@ private struct ProfileActionRow: View {
         }
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity)
-        .frame(height: 54)
+        .frame(minHeight: 54)
         .fitcommitCardStyle()
     }
 }

@@ -12,12 +12,10 @@
         android:padding="20dp">
 
         <TextView
+            style="@style/FitPageHeading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/ui_078"
-            android:textColor="@color/fit_text"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:text="@string/ui_078" />
 
         <TextView
             android:layout_width="match_parent"
@@ -92,6 +90,15 @@
             android:gravity="center_vertical"
             android:paddingHorizontal="18dp"
             android:textAllCaps="false"
+            android:textColor="@color/fit_text" />
+
+        <Button
+            android:id="@+id/serviceConnectionsButton"
+            style="@style/FitButton.Tertiary"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="7dp"
+            android:text="@string/service_connections_title"
             android:textColor="@color/fit_text" />
 
         <Button

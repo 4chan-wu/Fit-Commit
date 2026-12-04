@@ -94,7 +94,7 @@ struct LoginView: View {
 
                 modeSwitchLink
 
-                Link(destination: URL(string: "https://4chan-wu.github.io/Fit-Commit/privacy-policy.html")!) {
+                Link(destination: PrivacyPolicyView.publicURL) {
                     Text("개인정보처리방침 보기")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -204,7 +204,7 @@ struct LoginView: View {
             )
         } else if !errorMessage.isEmpty {
             AuthFeedbackMessage(
-                text: errorMessage,
+                text: LocalizedStringKey(errorMessage),
                 systemImage: "exclamationmark.circle",
                 color: .red
             )
@@ -304,12 +304,12 @@ struct LoginView: View {
 }
 
 private struct AuthTextField: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var text: String
     let contentType: UITextContentType
     var keyboardType: UIKeyboardType = .default
     var textInputAutocapitalization: TextInputAutocapitalization?
-    var validationText: String?
+    var validationText: LocalizedStringKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -335,10 +335,10 @@ private struct AuthSecureField: View {
         case masked, visible
     }
 
-    let title: String
+    let title: LocalizedStringKey
     @Binding var text: String
     let contentType: UITextContentType
-    var validationText: String?
+    var validationText: LocalizedStringKey?
 
     @State private var isPasswordVisible = false
     @FocusState private var focusedInput: FocusedInput?
@@ -372,7 +372,7 @@ private struct AuthSecureField: View {
                         .frame(width: 48, height: 48)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isPasswordVisible ? "\(title) 숨기기" : "\(title) 표시")
+                .accessibilityLabel(isPasswordVisible ? "비밀번호 숨기기" : "비밀번호 표시")
             }
             .modifier(AuthInputStyle())
 
@@ -402,7 +402,7 @@ private struct AuthInputStyle: ViewModifier {
 }
 
 private struct AuthFeedbackMessage: View {
-    let text: String
+    let text: LocalizedStringKey
     let systemImage: String
     let color: Color
 

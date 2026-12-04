@@ -4,84 +4,174 @@ import SwiftData
 struct HomeView: View {
     var accountID: String?
     var onOpenCloset: () -> Void = {}
-    var onAddClothing: () -> Void = {}
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage private var weatherConnected: Bool
     @StateObject private var location = HomeWeatherLocation()
     @State private var weather: HomeWeather?
     @State private var loadedPlace: WeatherPlace?
     @State private var loadFailed = false
     @State private var attempt = 0
-    @State private var outfitRefresh = 0
+    @State private var scheduleRefresh = 0
+    @State private var scheduleNotice: ScheduleNotice?
     @ScaledMetric(relativeTo: .largeTitle) private var temperatureSize = 57.0
 
     private let weatherTint = Color(red: 220 / 255, green: 230 / 255, blue: 1)
-    private var currentWeather: HomeWeather? { loadedPlace == location.place ? weather : nil }
+    private var currentWeather: HomeWeather? { weatherConnected && loadedPlace == location.place ? weather : nil }
+
+    init(accountID: String? = nil, onOpenCloset: @escaping () -> Void = {}) {
+        self.accountID = accountID
+        self.onOpenCloset = onOpenCloset
+        _weatherConnected = AppStorage(wrappedValue: true, AccountStorage.weatherConnectionKey(userID: accountID ?? "preview"))
+    }
 
     private struct RequestID: Equatable {
         let place: WeatherPlace?
         let attempt: Int
     }
 
+    private struct ScheduleNotice: Identifiable {
+        let id = UUID()
+        let change: ScheduleEditorChange
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
-                    Image("FitcommitWordmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 145)
-                        .foregroundStyle(colorScheme == .dark ? FitcommitDesign.primarySoft : FitcommitDesign.primaryDark)
-                        .accessibilityLabel("Fitcommit")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("오늘의 날씨")
+                            .font(.title3.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        if weatherConnected {
+                            weatherCard
+                        } else {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("날씨 연동이 꺼져 있어요.").font(.headline)
+                                Text("마이페이지의 서비스 연동에서 다시 연결할 수 있어요.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .fitSurfaceCard(cornerRadius: 16)
+                        }
+                        if let weather = currentWeather {
+                            weatherTip(weather.summary)
+                        }
+                    }
 
-                    Text("오늘의 날씨")
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-
-                    weatherCard
-                    HomeOutfitCard(
-                        accountID: accountID,
-                        weather: currentWeather,
-                        refresh: outfitRefresh,
-                        onOpenCloset: onOpenCloset,
-                        onAddClothing: onAddClothing
-                    )
+                    HomeScheduleCard(accountID: accountID, refresh: scheduleRefresh) { change in
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                            scheduleNotice = ScheduleNotice(change: change)
+                        }
+                    }
+                    HomeWardrobeBanner(onOpenCloset: onOpenCloset)
                 }
                 .padding(.horizontal, FitcommitDesign.horizontalPadding)
-                .padding(.top, 24)
+                .padding(.top, 12)
                 .padding(.bottom, 104)
                 .fitResponsiveContent()
             }
             .background(FitcommitDesign.canvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .onAppear { location.locate() }
+            .overlay(alignment: .top) {
+                if let notice = scheduleNotice {
+                    Label(AppLanguage.text(notice.change.message, locale: locale), systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(FitcommitDesign.cardTitle)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay { Capsule().strokeBorder(.primary.opacity(0.10)) }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .task(id: scheduleNotice?.id) {
+                guard let notice = scheduleNotice else { return }
+                AccessibilityNotification.Announcement(AppLanguage.text(notice.change.message, locale: locale)).post()
+                try? await Task.sleep(for: .seconds(2.3))
+                guard !Task.isCancelled, scheduleNotice?.id == notice.id else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                    scheduleNotice = nil
+                }
+            }
+            .onDisappear { scheduleNotice = nil }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(FitcommitDesign.canvas, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+            .toolbarColorScheme(colorScheme, for: .navigationBar)
+            .toolbar {
+                if #available(iOS 26, *) {
+                    ToolbarItem(placement: .principal) { wordmark }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .principal) { wordmark }
+                }
+            }
+            .onAppear { if weatherConnected { location.locate() } }
             .onDisappear { location.cancel() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active, location.failure == .denied { location.locate() }
+                if weatherConnected, phase == .active, location.failure == .denied { location.locate() }
+            }
+            .onChange(of: weatherConnected) { _, connected in
+                if connected {
+                    location.locate()
+                } else {
+                    location.cancel()
+                    weather = nil
+                    loadedPlace = nil
+                    loadFailed = false
+                }
             }
             .refreshable {
-                outfitRefresh += 1
+                scheduleRefresh += 1
+                guard weatherConnected else { return }
                 if location.place == nil { location.locate() }
                 else { await loadWeather(for: location.place) }
             }
-            .task(id: RequestID(place: location.place, attempt: attempt)) {
-                let place = location.place
+            .task(id: RequestID(place: weatherConnected ? location.place : nil, attempt: attempt)) {
+                let place = weatherConnected ? location.place : nil
                 await loadWeather(for: place)
             }
         }
     }
 
+    private var wordmark: some View {
+        Image("FitcommitWordmark")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 128)
+            .foregroundStyle(colorScheme == .dark ? FitcommitDesign.primarySoft : FitcommitDesign.primaryDark)
+            .accessibilityLabel("Fitcommit")
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private var weatherCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(location.areaName ?? (location.place == nil ? "현재 위치" : "내 위치 주변"),
-                  systemImage: "location.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(weatherTint)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 7)
-                .background(.white.opacity(0.12), in: Capsule())
+            if let weather = currentWeather {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        locationLabel.fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 10)
+                        attribution(weather)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        attribution(weather)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        locationLabel
+                    }
+                }
+            } else {
+                locationLabel
+            }
 
             if let weather = currentWeather {
                 ViewThatFits(in: .horizontal) {
@@ -111,7 +201,6 @@ struct HomeView: View {
                         }
                     }
                 }
-                attribution(weather).frame(maxWidth: .infinity, alignment: .trailing)
             } else if let failure = location.failure {
                 weatherStatus(failure == .denied
                               ? "위치를 허용하면 주변 날씨를 자동으로 보여드려요."
@@ -141,8 +230,9 @@ struct HomeView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding([.horizontal, .top], 22)
-        .padding(.bottom, currentWeather == nil ? 22 : 6)
+        .padding(.horizontal, 22)
+        .padding(.top, currentWeather == nil ? 22 : 10)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             let shape = RoundedRectangle(cornerRadius: 28)
@@ -156,8 +246,41 @@ struct HomeView: View {
         }
     }
 
+    private func weatherTip(_ message: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("오늘의 꿀팁")
+                .font(.headline.bold())
+                .foregroundStyle(FitcommitDesign.cardTitle)
+                .accessibilityAddTraits(.isHeader)
+            Text(message)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .fitSurfaceCard(cornerRadius: 16)
+    }
+
+    private var locationLabel: some View {
+        Label {
+            if let area = location.areaName {
+                Text(verbatim: area)
+            } else {
+                Text(location.place == nil ? "현재 위치" : "내 위치 주변")
+            }
+        } icon: {
+            Image(systemName: "location.fill")
+        }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(weatherTint)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(.white.opacity(0.12), in: Capsule())
+    }
+
     private func weatherStatus<Accessory: View>(
-        _ title: String, animates: Bool = false, @ViewBuilder accessory: () -> Accessory
+        _ title: LocalizedStringKey, animates: Bool = false, @ViewBuilder accessory: () -> Accessory
     ) -> some View {
         VStack(spacing: 10) {
             WeatherArtwork(image: "weather_badge_partly_cloudy", size: 86, animates: animates)
@@ -186,7 +309,7 @@ struct HomeView: View {
         WeatherArtwork(image: weather.conditionDisplay.image, size: 132, animates: true)
     }
 
-    private func weatherMetric(_ title: String, value: String, icon: String) -> some View {
+    private func weatherMetric(_ title: LocalizedStringKey, value: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: icon)
                 .font(.caption.weight(.medium))
@@ -214,15 +337,15 @@ struct HomeView: View {
 
     private func loadWeather(for place: WeatherPlace?) async {
         loadFailed = false
-        guard let place else { return }
+        guard weatherConnected, let place else { return }
         do {
             let result = try await HomeWeather.fetch(for: place)
             try Task.checkCancellation()
-            guard place == location.place else { return }
+            guard weatherConnected, place == location.place else { return }
             weather = result
             loadedPlace = place
         } catch {
-            guard !Task.isCancelled, place == location.place else { return }
+            guard weatherConnected, !Task.isCancelled, place == location.place else { return }
             weather = nil
             loadedPlace = place
             loadFailed = true

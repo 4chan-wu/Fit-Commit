@@ -5,6 +5,7 @@ import Combine
 @main
 struct FitcommitApp: App {
     @StateObject private var authenticationManager = AuthenticationManager.shared
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
 
     var body: some Scene {
         WindowGroup {
@@ -18,6 +19,7 @@ struct FitcommitApp: App {
                 }
             }
             .environmentObject(authenticationManager)
+            .environment(\.locale, appLanguage.locale)
         }
     }
 }
@@ -67,7 +69,8 @@ private struct AccountContentView: View {
 }
 
 enum AccountStorage {
-    nonisolated static func wornOutfitKey(userID: String) -> String { "home.outfit.\(userID)" }
+    nonisolated static func calendarConnectionKey(userID: String) -> String { "home.calendar.\(userID)" }
+    nonisolated static func weatherConnectionKey(userID: String) -> String { "home.weather.\(userID)" }
 
     nonisolated static func directory(userID: String) throws -> URL {
         guard let id = UUID(uuidString: userID) else { throw URLError(.userAuthenticationRequired) }
@@ -91,7 +94,9 @@ enum AccountStorage {
     }
 
     static func deleteLocalData(userID: String, context: ModelContext) throws {
-        UserDefaults.standard.removeObject(forKey: wornOutfitKey(userID: userID))
+        UserDefaults.standard.removeObject(forKey: "home.outfit.\(userID)")
+        UserDefaults.standard.removeObject(forKey: calendarConnectionKey(userID: userID))
+        UserDefaults.standard.removeObject(forKey: weatherConnectionKey(userID: userID))
         let rooms = try roomDirectory(userID: userID)
         if FileManager.default.fileExists(atPath: rooms.path) {
             try FileManager.default.removeItem(at: rooms)

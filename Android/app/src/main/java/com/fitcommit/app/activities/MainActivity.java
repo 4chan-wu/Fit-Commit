@@ -40,7 +40,8 @@ import com.fitcommit.app.services.TokenManager;
 import com.fitcommit.app.utils.ColorSearchUtils;
 import com.fitcommit.app.utils.LanguageManager;
 import com.fitcommit.app.utils.UiUtils;
-import com.fitcommit.app.views.HomeOutfitPanel;
+import com.fitcommit.app.views.HomeSchedulePanel;
+import com.fitcommit.app.views.HomeWardrobeBanner;
 import com.fitcommit.app.views.HomeWeatherPanel;
 
 import java.io.File;
@@ -144,8 +145,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if ("home".equals(currentScreen) && refreshHomeOnResume) {
-            HomeOutfitPanel panel = contentFrame.findViewById(R.id.homeOutfitPanel);
-            if (panel != null) panel.refreshInventory();
+            HomeSchedulePanel panel = contentFrame.findViewById(R.id.homeSchedulePanel);
+            if (panel != null) panel.resume();
         } else if ("closet".equals(currentScreen)) {
             showCloset();
         } else if ("profile".equals(currentScreen)) {
@@ -157,6 +158,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         refreshHomeOnResume = "home".equals(currentScreen);
+        if (refreshHomeOnResume) {
+            HomeSchedulePanel panel = contentFrame.findViewById(R.id.homeSchedulePanel);
+            if (panel != null) panel.pause();
+        }
         super.onPause();
     }
 
@@ -205,10 +210,8 @@ public class MainActivity extends Activity {
         currentScreen = "home";
         setSelectedTab(tabHome);
         View view = inflate(R.layout.screen_home);
-        HomeOutfitPanel outfit = view.findViewById(R.id.homeOutfitPanel);
-        outfit.setActions(this::showCloset, this::openAddClothing);
-        HomeWeatherPanel weather = view.findViewById(R.id.homeWeatherPanel);
-        weather.setOutfitWeatherListener(outfit::setWeather);
+        HomeWardrobeBanner wardrobe = view.findViewById(R.id.homeWardrobeBanner);
+        wardrobe.setOnOpenCloset(this::showCloset);
     }
 
     @Override
@@ -218,6 +221,10 @@ public class MainActivity extends Activity {
             HomeWeatherPanel panel = contentFrame.findViewById(R.id.homeWeatherPanel);
             if (panel != null) panel.onLocationPermissionResult(
                     checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+        }
+        if (requestCode == HomeSchedulePanel.CALENDAR_REQUEST && contentFrame != null) {
+            HomeSchedulePanel panel = contentFrame.findViewById(R.id.homeSchedulePanel);
+            if (panel != null) panel.onCalendarPermissionResult();
         }
     }
 
@@ -1037,6 +1044,8 @@ public class MainActivity extends Activity {
                 languageLabel(LanguageManager.currentLanguage(this))
         ));
         languageButton.setOnClickListener(v -> showLanguageDialog());
+        view.findViewById(R.id.serviceConnectionsButton).setOnClickListener(v ->
+                startActivity(new Intent(this, ServiceConnectionsActivity.class)));
         view.findViewById(R.id.privacyPolicyButton).setOnClickListener(v ->
                 startActivity(new Intent(this, LegalActivity.class)));
         view.findViewById(R.id.logoutButton).setOnClickListener(v -> {

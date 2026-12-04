@@ -24,8 +24,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -418,14 +416,6 @@ public class ClothesBackendService {
     }
 
     public List<ClosetItem> fetchClothes(String wardrobeId) throws Exception {
-        return fetchClothes(wardrobeId, true);
-    }
-
-    public List<ClosetItem> fetchClothesMetadata() throws Exception {
-        return fetchClothes("", false);
-    }
-
-    private List<ClosetItem> fetchClothes(String wardrobeId, boolean downloadImages) throws Exception {
         requireAuthenticatedUserId();
         String url = ApiClient.BASE_URL + "/clothes?select=*&deleted_at=is.null&order=created_at.desc";
         if (wardrobeId != null && !wardrobeId.trim().isEmpty()) {
@@ -455,8 +445,8 @@ public class ClothesBackendService {
             String styleTags = joinTags(row.optJSONArray("style_tags"));
             String originalStoragePath = row.optString("image_path", "");
             String cutoutStoragePath = row.optString("background_removed_image_path", "");
-            String localImagePath = downloadImages ? row.optString("local_image_path", "") : "";
-            if (downloadImages && (localImagePath.isEmpty() || !new File(localImagePath).exists())) {
+            String localImagePath = row.optString("local_image_path", "");
+            if (localImagePath.isEmpty() || !new File(localImagePath).exists()) {
                 localImagePath = cutoutStoragePath.isEmpty() ? "" : downloadStorageImage(cutoutStoragePath);
                 if (localImagePath.isEmpty()) {
                     localImagePath = downloadStorageImage(originalStoragePath);
@@ -492,27 +482,10 @@ public class ClothesBackendService {
                     needsAnalysis,
                     syncStatus,
                     "",
-                    downloadImages ? System.currentTimeMillis() : wardrobeTimestamp(row.optString("created_at")),
-                    originalStoragePath,
-                    cutoutStoragePath
+                    System.currentTimeMillis()
             ));
         }
         return items;
-    }
-
-    public String resolveClosetImage(ClosetItem item) {
-        if (item.imagePath != null && new File(item.imagePath).isFile()) return item.imagePath;
-        String cutout = downloadStorageImage(item.cutoutStoragePath);
-        return cutout.isEmpty() ? downloadStorageImage(item.originalStoragePath) : cutout;
-    }
-
-    private static long wardrobeTimestamp(String date) {
-        try {
-            return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-                    .parse(date.replaceFirst("\\.\\d+(?=Z|[+-])", "")).getTime();
-        } catch (ParseException error) {
-            return 1;
-        }
     }
 
     public JSONArray fetchWardrobes() throws Exception {

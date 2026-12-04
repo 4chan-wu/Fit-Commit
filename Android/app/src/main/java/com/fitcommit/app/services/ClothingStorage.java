@@ -171,12 +171,20 @@ public final class ClothingStorage {
         return loadFromKey(context, KEY_ITEMS);
     }
 
-    public static String loadWornOutfit(Context context, String userId) {
-        return preferences(context, userId).getString("home_worn_outfit", null);
+    public static boolean isCalendarConnected(Context context, String userId) {
+        return userId != null && preferences(context, userId).getBoolean("home_calendar_connected", false);
     }
 
-    public static void saveWornOutfit(Context context, String userId, String outfit) {
-        preferences(context, userId).edit().putString("home_worn_outfit", outfit).apply();
+    public static void setCalendarConnected(Context context, String userId, boolean connected) {
+        preferences(context, userId).edit().putBoolean("home_calendar_connected", connected).apply();
+    }
+
+    public static boolean isWeatherConnected(Context context, String userId) {
+        return userId != null && preferences(context, userId).getBoolean("home_weather_connected", true);
+    }
+
+    public static void setWeatherConnected(Context context, String userId, boolean connected) {
+        preferences(context, userId).edit().putBoolean("home_weather_connected", connected).apply();
     }
 
     private static List<ClosetItem> loadFromKey(Context context, String key) {

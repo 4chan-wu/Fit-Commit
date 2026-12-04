@@ -22,31 +22,23 @@ struct ClosetView: View {
     @State private var removedRemoteIDs: Set<String> = []
     @State private var refreshGeneration = UUID()
     @State private var loadFailed = false
-    @State private var navigationPath: [ClosetDestination] = []
     @State private var backendItems: [ClosetItem] = []
     @State private var isUsingBackendItems = false
     @State private var wardrobes: [BackendWardrobeRow] = []
     @State private var selectedWardrobeID: String?
     @State private var wardrobeErrorMessage: String?
-    @State private var didOpenInitialPhotoLibrary = false
     private let initialFilter: ClosetInitialFilter
-    private let opensPhotoLibrary: Bool
 
-    init(initialFilter: ClosetInitialFilter = .all, opensPhotoLibrary: Bool = false) {
+    init(initialFilter: ClosetInitialFilter = .all) {
         self.initialFilter = initialFilter
-        self.opensPhotoLibrary = opensPhotoLibrary
     }
 
     var body: some View {
-        NavigationStack(path: $navigationPath) {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    header
-                        .padding(.top, 18)
-
-                    arFeatureHub
-
                     closetInventoryHeader
+                        .padding(.top, 18)
 
                     wardrobeFilterBar
 
@@ -73,51 +65,9 @@ struct ClosetView: View {
                 .fitResponsiveContent()
             }
             .background(FitcommitDesign.canvas.ignoresSafeArea())
-            .navigationTitle("내 옷장")
+            .fitLocalizedNavigationTitle("내 옷장")
             .navigationBarTitleDisplayMode(.large)
             .environment(\.isFloatingTabBarVisible, bridgedTabBarVisibility)
-            .navigationDestination(for: ClosetDestination.self) { destination in
-                switch destination {
-                case .spaceScan:
-                    SpaceScanView()
-                        .navigationBarBackButtonHidden(true)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button {
-                                    navigationPath.removeAll()
-                                } label: {
-                                    Label("내 옷장", systemImage: "chevron.left")
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .onAppear {
-                            setTabBarVisible(false)
-                        }
-                        .onDisappear {
-                            setTabBarVisible(true)
-                        }
-                case .bodyMeasurement:
-                    BodyMeasurementView()
-                        .navigationBarBackButtonHidden(true)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button {
-                                    navigationPath.removeAll()
-                                } label: {
-                                    Label("내 옷장", systemImage: "chevron.left")
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .onAppear {
-                            setTabBarVisible(false)
-                        }
-                        .onDisappear {
-                            setTabBarVisible(true)
-                        }
-                }
-            }
             .photosPicker(
                 isPresented: $isPhotoPickerPresented,
                 selection: $selectedPhotoItem,
@@ -178,10 +128,6 @@ struct ClosetView: View {
             }
             .onAppear {
                 setTabBarVisible(true)
-                if opensPhotoLibrary, !didOpenInitialPhotoLibrary {
-                    didOpenInitialPhotoLibrary = true
-                    presentPhotoLibrary()
-                }
                 Task {
                     await refreshWardrobes()
                     await refreshBackendClothes()
@@ -234,54 +180,6 @@ struct ClosetView: View {
                 }
             }
         )
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("공간과 신체 데이터를 기반으로")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            Text("오늘의 핏을 더 정확하게 준비해요.")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var arFeatureHub: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("나의 공간 & 신체")
-                .font(.headline)
-                .foregroundStyle(.primary)
-
-            VStack(spacing: 12) {
-                Button {
-                    navigationPath = [.spaceScan]
-                } label: {
-                    ClosetFeatureCard(
-                        iconName: "cube.transparent",
-                        title: "3D 공간 스캔 (Beta)",
-                        subtitle: "방 구조를 스캔해 가상 피팅 공간을 준비합니다.",
-                        tint: .secondary
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    navigationPath = [.bodyMeasurement]
-                } label: {
-                    ClosetFeatureCard(
-                        iconName: "figure.stand",
-                        title: "신체 비율 측정",
-                        subtitle: "키와 어깨 비율을 측정해 코디 추천 정확도를 높입니다.",
-                        tint: .secondary
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
     }
 
     private var closetInventoryHeader: some View {
@@ -566,11 +464,6 @@ private enum ClosetActiveSheet: Identifiable {
     }
 }
 
-private enum ClosetDestination: Hashable {
-    case spaceScan
-    case bodyMeasurement
-}
-
 private struct UploadImage {
     let id = UUID()
     let image: UIImage
@@ -608,49 +501,6 @@ enum ClosetItemEditOptions {
         "yellow",
         "purple",
     ]
-}
-
-private struct ClosetFeatureCard: View {
-    let iconName: String
-    let title: String
-    let subtitle: String
-    let tint: Color
-
-    var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Color.primary.opacity(0.06))
-                    .frame(width: 56, height: 56)
-
-                Image(systemName: iconName)
-                    .symbolRenderingMode(.monochrome)
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(tint)
-            }
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 8)
-
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color(uiColor: .tertiaryLabel))
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fitcommitCardStyle(borderOpacity: 0.07)
-    }
 }
 
 private struct EmptyClosetPlaceholder: View {
@@ -945,7 +795,7 @@ private struct ClothesUploadView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .systemBackground))
-            .navigationTitle("의류 등록")
+            .fitLocalizedNavigationTitle("의류 등록")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -1637,7 +1487,7 @@ private struct ClothingDetailView: View {
                     }
                 }
             }
-            .navigationTitle("의류 정보")
+            .fitLocalizedNavigationTitle("의류 정보")
             .disabled(isDeleting)
             .interactiveDismissDisabled(isDeleting)
             .task(id: item.localImagePath) {
@@ -2159,7 +2009,7 @@ private struct WardrobeManagementView: View {
                     }
                 }
             }
-            .navigationTitle("옷장 관리")
+            .fitLocalizedNavigationTitle("옷장 관리")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
