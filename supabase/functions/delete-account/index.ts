@@ -38,24 +38,31 @@ Deno.serve(async (req) => {
     const user = data.user;
     const bucket = Deno.env.get("SUPABASE_CLOTHING_BUCKET") ?? "clothing-images";
 
-    const { data: categoryFolders, error: listError } = await adminClient.storage
-      .from(bucket)
-      .list(user.id, { limit: 1000 });
-    if (listError) throw listError;
-
-    for (const folder of categoryFolders ?? []) {
-      const categoryPath = `${user.id}/${folder.name}`;
-      const { data: objects, error: objectError } = await adminClient.storage
-        .from(bucket)
-        .list(categoryPath, { limit: 1000 });
-      if (objectError) throw objectError;
-      const paths = (objects ?? [])
-        .filter((object) => object.id)
-        .map((object) => `${categoryPath}/${object.name}`);
-      if (paths.length > 0) {
-        const { error: removeError } = await adminClient.storage.from(bucket).remove(paths);
-        if (removeError) throw removeError;
+    const storage = adminClient.storage.from(bucket);
+    const pendingFolders = [user.id];
+    const paths: string[] = [];
+    const pageSize = 100;
+    while (pendingFolders.length > 0) {
+      const folder = pendingFolders.pop()!;
+      for (let offset = 0;;) {
+        const { data, error } = await storage.list(folder, {
+          limit: pageSize,
+          offset,
+          sortBy: { column: "name", order: "asc" },
+        });
+        if (error) throw error;
+        if (!data?.length) break;
+        for (const entry of data) {
+          const path = `${folder}/${entry.name}`;
+          if (entry.id) paths.push(path);
+          else pendingFolders.push(path);
+        }
+        offset += data.length;
       }
+    }
+    for (let offset = 0; offset < paths.length; offset += pageSize) {
+      const { error } = await storage.remove(paths.slice(offset, offset + pageSize));
+      if (error) throw error;
     }
 
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);

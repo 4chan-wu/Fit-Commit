@@ -2,6 +2,7 @@ package com.fitcommit.app.services;
 
 import android.content.Context;
 
+import com.fitcommit.app.R;
 import com.fitcommit.app.models.BodyMeasurement;
 import com.fitcommit.app.services.dto.LoginResponse;
 import com.fitcommit.app.services.dto.RefreshTokenRequest;
@@ -23,10 +24,12 @@ import okhttp3.Response;
 
 public final class BodyMeasurementService {
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private final Context context;
     private final TokenManager tokenManager;
 
     public BodyMeasurementService(Context context) {
-        tokenManager = new TokenManager(context.getApplicationContext());
+        this.context = context.getApplicationContext();
+        tokenManager = new TokenManager(this.context);
     }
 
     public boolean isConfigured() {
@@ -181,12 +184,14 @@ public final class BodyMeasurementService {
         if (!response.isSuccessful() || session == null || session.getAccessToken() == null) {
             throw new IllegalStateException("로그인 세션을 갱신할 수 없습니다.");
         }
-        tokenManager.saveSupabaseSession(
+        if (!tokenManager.saveSupabaseSession(
                 session.getAccessToken(),
                 session.getRefreshToken(),
                 session.getExpiresAt(),
                 session.getUser() == null ? tokenManager.getUserId() : session.getUser().getId()
-        );
+        )) {
+            throw new IllegalStateException(context.getString(R.string.auth_error_secure_storage));
+        }
     }
 
     private static double centimeters(float meters) {

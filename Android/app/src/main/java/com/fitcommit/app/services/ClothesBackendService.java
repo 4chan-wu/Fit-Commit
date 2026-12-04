@@ -1,5 +1,7 @@
 package com.fitcommit.app.services;
 
+import com.fitcommit.app.R;
+
 import com.fitcommit.app.models.AnalysisResult;
 import com.fitcommit.app.models.ClosetItem;
 import com.fitcommit.app.models.Wardrobe;
@@ -793,14 +795,16 @@ public class ClothesBackendService {
         }
 
         JSONObject session = new JSONObject(body);
-        tokenManager.saveSupabaseSession(
+        if (!tokenManager.saveSupabaseSession(
                 session.getString("access_token"),
                 session.getString("refresh_token"),
                 session.optLong("expires_at", now + 3600L),
                 session.optJSONObject("user") == null
                         ? tokenManager.getUserId()
                         : session.optJSONObject("user").optString("id", tokenManager.getUserId())
-        );
+        )) {
+            throw new IllegalStateException(context.getString(R.string.auth_error_secure_storage));
+        }
     }
 
     private String requireAuthenticatedUserId() {
@@ -886,8 +890,10 @@ public class ClothesBackendService {
             return "";
         }
         try {
-            File directory = new File(context.getFilesDir(), "closet_remote_cache");
-            if (!directory.exists() && !directory.mkdirs()) return "";
+            String userId = requireAuthenticatedUserId();
+            if (!storagePath.startsWith(userId + "/")) return "";
+            File directory = ClothingStorage.accountImageDirectory(context, "closet_remote_cache");
+            if (directory == null || (!directory.exists() && !directory.mkdirs())) return "";
             String normalizedPath = storagePath.toLowerCase(Locale.ROOT);
             String extension = normalizedPath.endsWith(".webp") ? ".webp"
                     : normalizedPath.endsWith(".png") ? ".png" : ".jpg";

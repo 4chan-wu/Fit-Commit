@@ -1094,8 +1094,6 @@ public class MainActivity extends Activity {
                             @Override
                             public void onSuccess(Void result) {
                                 runOnUiThread(() -> {
-                                    ClothingStorage.clear(MainActivity.this);
-                                    BodyMeasurementStorage.clearAll(MainActivity.this);
                                     UiUtils.toast(MainActivity.this, getString(R.string.account_deleted));
                                     startActivity(new Intent(MainActivity.this, LoginActivity.class));
                                     finish();

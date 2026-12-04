@@ -17,6 +17,11 @@ struct ClosetView: View {
     @State private var activeSheet: ClosetActiveSheet?
     @State private var cameraErrorMessage: String?
     @State private var itemPendingDeletion: ClosetItem?
+    @State private var deletionError: String?
+    @State private var deletionInProgress: UUID?
+    @State private var removedRemoteIDs: Set<String> = []
+    @State private var refreshGeneration = UUID()
+    @State private var loadFailed = false
     @State private var navigationPath: [ClosetDestination] = []
     @State private var backendItems: [ClosetItem] = []
     @State private var isUsingBackendItems = false
@@ -46,6 +51,13 @@ struct ClosetView: View {
                         onCameraTap: presentCamera,
                         onPhotoLibraryTap: presentPhotoLibrary
                     )
+
+                    if loadFailed {
+                        Button("옷장을 동기화하지 못했습니다. 다시 시도") {
+                            Task { await refreshBackendClothes() }
+                        }
+                        .font(.footnote)
+                    }
 
                     if displayedItems.isEmpty {
                         EmptyClosetPlaceholder()
@@ -123,7 +135,9 @@ struct ClosetView: View {
                         wardrobes: wardrobes
                     )
                 case .detail(let item):
-                    ClothingDetailView(item: item, wardrobes: wardrobes)
+                    ClothingDetailView(item: item, wardrobes: wardrobes) {
+                        try await removeItem(item)
+                    }
                 case .wardrobes:
                     WardrobeManagementView(wardrobes: wardrobes) {
                         Task {
@@ -135,11 +149,24 @@ struct ClosetView: View {
             }
             .alert("의류를 삭제할까요?", isPresented: deleteConfirmationBinding) {
                 Button("삭제하기", role: .destructive) {
-                    deletePendingItem()
+                    if let item = itemPendingDeletion {
+                        Task {
+                            do { try await removeItem(item) }
+                            catch { deletionError = error.localizedDescription }
+                        }
+                    }
                 }
                 Button("취소", role: .cancel) {}
             } message: {
                 Text("삭제한 의류는 복구할 수 없습니다.")
+            }
+            .alert("의류 삭제 실패", isPresented: Binding(
+                get: { deletionError != nil },
+                set: { if !$0 { deletionError = nil } }
+            )) {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text(deletionError ?? "")
             }
             .alert("카메라를 사용할 수 없습니다", isPresented: cameraErrorBinding) {
                 Button("확인", role: .cancel) {}
@@ -350,6 +377,7 @@ struct ClosetView: View {
                         } label: {
                             Label("삭제하기", systemImage: "trash")
                         }
+                        .disabled(deletionInProgress != nil)
                     }
             }
         }
@@ -373,19 +401,27 @@ struct ClosetView: View {
     }
 
     private var mergedClosetItems: [ClosetItem] {
+        let localItems = items.filter { item in
+            item.remoteID.map { !removedRemoteIDs.contains($0) } ?? true
+        }
         guard isUsingBackendItems else {
-            return items
+            return localItems
         }
 
-        var merged = items
-        let localRemoteIDs = Set(items.compactMap(\.remoteID).filter { $0.isEmpty == false })
-        let backendOnlyItems = backendItems.filter { item in
-            guard let remoteID = item.remoteID, remoteID.isEmpty == false else {
-                return false
+        var merged = localItems.filter { $0.remoteID?.isEmpty != false }
+        let cachedByRemoteID = Dictionary(
+            localItems.compactMap { item in item.remoteID.map { ($0, item) } },
+            uniquingKeysWith: { newest, _ in newest }
+        )
+        for remoteItem in backendItems {
+            guard let id = remoteItem.remoteID, !removedRemoteIDs.contains(id) else { continue }
+            if let cached = cachedByRemoteID[id], cached.syncStatus == "sync_failed" {
+                merged.append(cached)
+            } else {
+                // Server state wins so moves, edits and deletions from other devices are visible.
+                merged.append(remoteItem)
             }
-            return localRemoteIDs.contains(remoteID) == false
         }
-        merged.append(contentsOf: backendOnlyItems)
         return merged.sorted { $0.timestamp > $1.timestamp }
     }
 
@@ -450,23 +486,42 @@ struct ClosetView: View {
         }
     }
 
-    private func deletePendingItem() {
-        guard let itemPendingDeletion else { return }
-        modelContext.delete(itemPendingDeletion)
-        try? modelContext.save()
-        self.itemPendingDeletion = nil
+    @MainActor
+    private func removeItem(_ item: ClosetItem) async throws {
+        guard deletionInProgress == nil else { throw URLError(.resourceUnavailable) }
+        deletionInProgress = item.id
+        defer { deletionInProgress = nil }
+        if let remoteID = item.remoteID, !remoteID.isEmpty {
+            try await BackendClothesService.removeFromCloset(clothingID: remoteID)
+            removedRemoteIDs.insert(remoteID)
+            backendItems.removeAll { $0.remoteID == remoteID }
+            for cached in items where cached.remoteID == remoteID {
+                modelContext.delete(cached)
+            }
+        } else {
+            modelContext.delete(item)
+        }
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     @MainActor
     private func refreshBackendClothes() async {
+        let generation = UUID()
+        refreshGeneration = generation
         do {
-            let fetchedItems = try await BackendClothesService.fetchClothes(wardrobeID: selectedWardrobeID)
+            let fetchedItems = try await BackendClothesService.fetchClothes()
+            guard generation == refreshGeneration else { return }
             backendItems = fetchedItems
             isUsingBackendItems = true
+            loadFailed = false
         } catch {
-            print("[ClosetView] Backend clothes fetch failed, using local SwiftData: \(error.localizedDescription)")
-            backendItems = []
-            isUsingBackendItems = false
+            guard generation == refreshGeneration else { return }
+            loadFailed = true
         }
     }
 
@@ -675,6 +730,7 @@ private struct AddClothingListRow: View {
 
 private struct ClosetItemCard: View {
     let item: ClosetItem
+    @State private var remotePhoto: UIImage?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -682,7 +738,7 @@ private struct ClosetItemCard: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color(uiColor: .tertiarySystemBackground))
 
-                if let image = UIImage(data: item.imageData) {
+                if let image = UIImage(data: item.imageData) ?? remotePhoto {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -705,6 +761,13 @@ private struct ClosetItemCard: View {
             }
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .task(id: item.localImagePath) {
+                remotePhoto = nil
+                guard item.imageData.isEmpty, let path = item.localImagePath,
+                      let data = try? await BackendClothesService.loadClothingImage(path: path),
+                      !Task.isCancelled else { return }
+                remotePhoto = UIImage(data: data)
+            }
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(displayName)
@@ -1437,11 +1500,13 @@ private struct ClothingDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var item: ClosetItem
     let wardrobes: [BackendWardrobeRow]
+    let onDelete: @MainActor () async throws -> Void
     @State private var isShowingDeleteAlert = false
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var selectedSeasonValues: Set<String> = []
     @State private var selectedWardrobeSelection = ""
     @State private var isSaving = false
+    @State private var isDeleting = false
     @State private var isRemovingBackground = false
     @State private var saveMessage: String?
     @State private var changedImageData: Data?
@@ -1566,6 +1631,14 @@ private struct ClothingDetailView: View {
                 }
             }
             .navigationTitle("의류 정보")
+            .disabled(isDeleting)
+            .interactiveDismissDisabled(isDeleting)
+            .task(id: item.localImagePath) {
+                guard item.imageData.isEmpty, let path = item.localImagePath,
+                      let data = try? await BackendClothesService.loadClothingImage(path: path),
+                      !Task.isCancelled, item.imageData.isEmpty else { return }
+                item.imageData = data
+            }
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 selectedSeasonValues = seasonValues(from: item.season)
@@ -1576,7 +1649,7 @@ private struct ClothingDetailView: View {
             }
             .alert("의류를 삭제할까요?", isPresented: $isShowingDeleteAlert) {
                 Button("삭제하기", role: .destructive) {
-                    deleteItem()
+                    Task { await deleteItem() }
                 }
                 Button("취소", role: .cancel) {}
             } message: {
@@ -1689,10 +1762,16 @@ private struct ClothingDetailView: View {
         }
     }
 
-    private func deleteItem() {
-        modelContext.delete(item)
-        try? modelContext.save()
-        dismiss()
+    private func deleteItem() async {
+        guard !isDeleting, !isSaving, !isRemovingBackground else { return }
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            try await onDelete()
+            dismiss()
+        } catch {
+            saveMessage = "의류 삭제에 실패했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요."
+        }
     }
 
     private func seasonIconName(for season: String) -> String {

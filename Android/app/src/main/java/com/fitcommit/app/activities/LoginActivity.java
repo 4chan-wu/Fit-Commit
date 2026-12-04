@@ -262,7 +262,10 @@ public class LoginActivity extends Activity {
             expiresAt = System.currentTimeMillis() / 1000L + Math.max(expiresIn, 3600L);
         }
 
-        new TokenManager(this).saveSupabaseSession(accessToken, refreshToken, expiresAt, null);
+        if (!new TokenManager(this).saveSupabaseSession(accessToken, refreshToken, expiresAt, null)) {
+            showFeedback(getString(R.string.auth_error_secure_storage));
+            return true;
+        }
         UiUtils.toast(this, getString(R.string.email_verified));
         openMain(true);
         return true;

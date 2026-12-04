@@ -21,6 +21,7 @@ import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
 
 import com.fitcommit.app.R;
+import com.fitcommit.app.services.ClothingStorage;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.io.File;
@@ -103,8 +104,8 @@ public class ClothingCameraActivity extends ComponentActivity {
         statusText.setVisibility(View.VISIBLE);
         statusText.setText(R.string.clothing_photo_saving);
 
-        File directory = new File(getFilesDir(), "closet_originals");
-        if (!directory.exists() && !directory.mkdirs()) {
+        File directory = ClothingStorage.accountImageDirectory(this, "closet_originals");
+        if (directory == null || (!directory.exists() && !directory.mkdirs())) {
             showError(getString(R.string.camera_folder_error));
             return;
         }

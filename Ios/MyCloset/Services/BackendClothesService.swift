@@ -147,6 +147,7 @@ struct BackendWardrobeRow: Decodable, Identifiable {
 }
 
 enum BackendClothesService {
+    private static let imageSession = URLSession(configuration: .ephemeral)
     static var configuredBaseURL: URL? {
         SupabaseConfiguration.restURL
     }
@@ -338,51 +339,80 @@ enum BackendClothesService {
         return wardrobe
     }
 
-    static func fetchClothes(wardrobeID: String? = nil) async throws -> [ClosetItem] {
-        guard let baseURL,
-              let userID = configuredUserID else {
-            throw URLError(.badURL)
+    static func removeFromCloset(clothingID: String) async throws {
+        guard let baseURL, let userID = configuredUserID else { throw URLError(.userAuthenticationRequired) }
+        let url = baseURL.appending(path: "clothes").appending(queryItems: [
+            URLQueryItem(name: "id", value: "eq.\(clothingID)"),
+            URLQueryItem(name: "user_id", value: "eq.\(userID)"),
+            URLQueryItem(name: "select", value: "id")
+        ])
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        try await applyAuthHeaders(to: &request)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=representation", forHTTPHeaderField: "Prefer")
+        request.httpBody = try jsonEncoder.encode(["deleted_at": Date()])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              !rows.isEmpty else {
+            throw URLError(.badServerResponse)
         }
+    }
 
-        var components = URLComponents(url: baseURL.appending(path: "clothes"), resolvingAgainstBaseURL: false)
+    static func loadClothingImage(path: String) async throws -> Data {
+        guard let storageURL = SupabaseConfiguration.storageURL,
+              let userID = configuredUserID, path.hasPrefix("\(userID)/") else {
+            throw URLError(.userAuthenticationRequired)
+        }
+        var request = URLRequest(url: storageURL.appending(path: "object/authenticated/\(SupabaseConfiguration.clothingBucket)/\(path)"))
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        try await applyAuthHeaders(to: &request)
+        let (data, response) = try await imageSession.data(for: request)
+        guard configuredUserID == userID,
+              let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+
+    static func fetchClothes(wardrobeID: String? = nil) async throws -> [ClosetItem] {
+        guard let baseURL, let userID = configuredUserID else { throw URLError(.userAuthenticationRequired) }
+
         var queryItems = [
             URLQueryItem(name: "select", value: "*"),
-            URLQueryItem(name: "order", value: "created_at.desc")
+            URLQueryItem(name: "user_id", value: "eq.\(userID)"),
+            URLQueryItem(name: "deleted_at", value: "is.null"),
+            URLQueryItem(name: "order", value: "created_at.desc,id.desc")
         ]
         if let wardrobeID, wardrobeID.isEmpty == false {
             queryItems.append(URLQueryItem(name: "wardrobe_id", value: "eq.\(wardrobeID)"))
         }
-        components?.queryItems = queryItems
-
-        guard let url = components?.url else {
-            throw URLError(.badURL)
+        let endpoint = baseURL.appending(path: "clothes")
+        let pageSize = 100
+        var items: [ClosetItem] = []
+        while true {
+            let url = endpoint.appending(queryItems: queryItems + [
+                URLQueryItem(name: "limit", value: String(pageSize)),
+                URLQueryItem(name: "offset", value: String(items.count))
+            ])
+            var request = URLRequest(url: url)
+            try await applyAuthHeaders(to: &request)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
+                  configuredUserID == userID else { throw URLError(.badServerResponse) }
+            let rows = try JSONDecoder().decode([BackendClothesRow].self, from: data)
+            if rows.isEmpty { return items }
+            items.append(contentsOf: rows.map(\.closetItem))
         }
-
-        var request = URLRequest(url: url)
-        try await applyAuthHeaders(to: &request)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            let message = String(data: data, encoding: .utf8) ?? "Unknown backend error"
-            print("[BackendClothesService] Fetch failed status=\(httpResponse.statusCode) body=\(message)")
-            throw URLError(.badServerResponse)
-        }
-
-        let rows = try JSONDecoder().decode([BackendClothesRow].self, from: data)
-        print("[BackendClothesService] Fetch succeeded count=\(rows.count)")
-        return rows.map { $0.closetItem }
     }
 }
 
 private func applyAuthHeaders(to request: inout URLRequest) async throws {
-    if let token = try await AuthenticationManager.shared.validAccessToken()
-        ?? BackendClothesService.configuredAccessToken {
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    guard let token = try await AuthenticationManager.shared.validAccessToken() else {
+        throw URLError(.userAuthenticationRequired)
     }
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue(SupabaseConfiguration.anonKey, forHTTPHeaderField: "apikey")
 }
 
@@ -534,7 +564,7 @@ struct BackendClothesRow: Decodable {
             styleTags: styleTags ?? [],
             confidence: confidence ?? 0,
             imageURL: imageURL,
-            localImagePath: localImagePath ?? imagePath,
+            localImagePath: imagePath ?? localImagePath,
             backgroundRemovedImagePath: backgroundRemovedImagePath,
             backgroundRemovedImageURL: backgroundRemovedImageURL,
             backgroundRemovalStatus: backgroundRemovalStatus ?? "not_requested",

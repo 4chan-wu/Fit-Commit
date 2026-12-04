@@ -65,7 +65,10 @@ xcodebuild \
 
 ## Supabase 설정
 
-iOS Scheme 환경변수 또는 Info.plist에 공개 가능한 Supabase 설정을 추가함.
+배포 및 TestFlight 빌드에서는 Git에서 제외되는 `Ios/Configuration/Supabase.local.xcconfig`에
+`FITCOMMIT_SUPABASE_ANON_KEY = 프로젝트의_공개키`를 설정함. CI에서는 같은 Xcode 빌드 설정을
+전달할 수 있음. 빌드된 앱의 Info.plist에 키가 포함되는지 배포 전에 확인함.
+Xcode에서 실행하는 개발 빌드는 Scheme 환경변수로 설정을 덮어쓸 수 있음.
 
 ```text
 FITCOMMIT_SUPABASE_URL=https://iuplvspexcgvhonqgfag.supabase.co
@@ -74,6 +77,12 @@ FITCOMMIT_SUPABASE_CLOTHING_BUCKET=clothing-images
 ```
 
 `service_role` 키는 절대 앱에 넣지 않음. 로그인 후 받은 access token과 RLS로 사용자별 데이터 접근을 제한함.
+
+의류 분석을 켤 때 `FITCOMMIT_ANALYSIS_URL`에 HTTPS `/predict` 주소를 설정함. iOS의
+App Transport Security 기본값을 유지하므로 이전 평문 LAN 주소는 사용할 수 없음.
+
+iOS는 계정별로 로컬 옷장·프로필·측정·스캔 저장소를 엶. 소유자를 확인할 수 없는 이전 공용
+저장소의 파일은 보존하며 자동으로 어느 계정에도 연결하지 않음. 서버에 동기화된 의류는 로그인 후 다시 조회됨.
 
 ## 사용자별 옷장 구조
 

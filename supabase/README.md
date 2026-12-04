@@ -31,3 +31,13 @@ TOSS_SECRET_KEY=...
 Supabase가 제공하는 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`는 Edge Function 런타임에서 자동으로 사용할 수 있으므로 위 파일에 복사하지 않음.
 
 로그인, 옷장, 의류, 이미지 기능은 Edge Function 없이 동작함. `delete-account`는 Google Play 계정 삭제 요건을 위해 배포해야 하며, 로그인 사용자의 Storage 사진을 삭제한 뒤 Auth 사용자를 삭제함. AI 채팅과 결제 함수는 해당 기능을 실제 앱에 다시 노출할 때 배포함.
+
+공개 배포 전 운영 Supabase에서 사용자별 RLS와 Storage 정책, Auth 사용자 삭제 시 연결 데이터의
+CASCADE 마이그레이션을 확인함. 테스트 계정 두 개로 다른 계정의 의류·사진에 접근할 수 없는지 확인하고,
+별도 테스트 계정 삭제 후 DB 행과 Storage 파일이 함께 사라지는지 검증함.
+실제 사용자 가입에 이메일 인증을 사용한다면 운영 SMTP를 연결한 뒤 팀 외부 주소로 메일 수신을 검증함.
+
+AI 채팅은 서버에서 기본적으로 비활성화됨. 공개하기 전에
+`Backend/app/db/ai_chat_launch_hardening_migration.sql`을 적용하고, 클라이언트의 메시지 직접 쓰기가
+거부되는지 확인함. 활성화는 `AI_CHAT_ENABLED=true`를 별도로 설정했을 때에만 이뤄짐.
+초기 호출 한도는 계정당 분당 5회, 전체 UTC 하루 500회이며 초과 시 OpenAI에 요청을 보내지 않음.

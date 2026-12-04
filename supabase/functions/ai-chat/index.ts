@@ -2,23 +2,64 @@ import { corsHeaders, errorMessage, json } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
 
 type ChatRequest = { room_id: number; content: string };
+const maxBodyBytes = 8192;
+
+async function readChatRequest(req: Request): Promise<ChatRequest | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let raw = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBodyBytes) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    const body: unknown = JSON.parse(raw + decoder.decode());
+    if (!body || typeof body !== "object" || !("room_id" in body) || !("content" in body)
+      || typeof body.room_id !== "number" || !Number.isSafeInteger(body.room_id) || body.room_id <= 0
+      || typeof body.content !== "string") return null;
+    return { room_id: body.room_id, content: body.content.trim() };
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 Deno.serve(async (req) => {
+  if (Deno.env.get("AI_CHAT_ENABLED") !== "true") {
+    return json({ error: "AI 채팅은 아직 사용할 수 없습니다." }, 404);
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
     const { user, userClient, adminClient } = await requireUser(req);
-    const body = (await req.json()) as ChatRequest;
-    const content = body.content?.trim();
-    if (!Number.isInteger(body.room_id) || !content) return json({ error: "room_id와 content가 필요합니다." }, 400);
+    const body = await readChatRequest(req);
+    if (!body?.content) return json({ error: "채팅 요청의 내용이나 크기가 올바르지 않습니다." }, 400);
+    const { content } = body;
     if (content.length > 1000) return json({ error: "메시지는 1000자 이하로 입력해주세요." }, 400);
 
     const { data: room, error: roomError } = await userClient
-      .from("chat_rooms").select("id,title").eq("id", body.room_id).single();
+      .from("chat_rooms").select("id,title").eq("id", body.room_id).eq("user_id", user.id).single();
     if (roomError || !room) return json({ error: "채팅방을 찾을 수 없습니다." }, 404);
 
-    const { error: insertError } = await userClient.from("chat_messages").insert({
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) return json({ error: "AI 채팅을 일시적으로 사용할 수 없습니다." }, 503);
+    const { data: reserved, error: quotaError } = await adminClient.rpc("reserve_ai_chat_request", {
+      p_user: user.id,
+    });
+    if (quotaError) throw quotaError;
+    if (reserved !== true) return json({ error: "채팅 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요." }, 429);
+
+    const { error: insertError } = await adminClient.from("chat_messages").insert({
       chat_room_id: body.room_id,
       sender_type: "user",
       message_type: "text",
@@ -31,18 +72,17 @@ Deno.serve(async (req) => {
     }
 
     const { data: messages, error: messagesError } = await userClient
-      .from("chat_messages").select("sender_type,content").eq("chat_room_id", body.room_id)
+      .from("chat_messages").select("content").eq("chat_room_id", body.room_id).eq("sender_type", "user")
       .order("id", { ascending: false }).limit(20);
     if (messagesError) throw messagesError;
 
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!apiKey) throw new Error("OPENAI_API_KEY secret is missing.");
     const input = (messages ?? []).reverse().map((message) => ({
-      role: message.sender_type === "assistant" ? "assistant" : "user",
-      content: message.content,
+      role: "user",
+      content: typeof message.content === "string" ? message.content.slice(0, 1000) : "",
     }));
     const openAIResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "gpt-4o-mini",
@@ -55,7 +95,7 @@ Deno.serve(async (req) => {
     const answer = openAI.choices?.[0]?.message?.content?.trim();
     if (!answer) throw new Error("OpenAI response was empty.");
 
-    const { error: aiInsertError } = await userClient.from("chat_messages").insert({
+    const { error: aiInsertError } = await adminClient.from("chat_messages").insert({
       chat_room_id: body.room_id,
       sender_type: "assistant",
       message_type: "text",
@@ -76,6 +116,6 @@ Deno.serve(async (req) => {
     return json({ user_message: content, ai_message: answer, error: false });
   } catch (error) {
     console.error(errorMessage(error));
-    return json({ error: errorMessage(error) }, 400);
+    return json({ error: "채팅 요청을 처리하지 못했습니다." }, 503);
   }
 });

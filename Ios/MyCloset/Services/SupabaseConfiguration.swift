@@ -34,7 +34,7 @@ enum SupabaseConfiguration {
         }
         if let value = Bundle.main.object(forInfoDictionaryKey: key) as? String {
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
+            return trimmed.isEmpty || trimmed.hasPrefix("$(") ? nil : trimmed
         }
         return nil
     }

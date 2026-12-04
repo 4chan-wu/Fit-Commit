@@ -2,10 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-	</dict>
+	<key>FITCOMMIT_SUPABASE_ANON_KEY</key>
+	<string>$(FITCOMMIT_SUPABASE_ANON_KEY)</string>
+	<key>FITCOMMIT_ANALYSIS_URL</key>
+	<string>$(FITCOMMIT_ANALYSIS_URL)</string>
 </dict>
 </plist>

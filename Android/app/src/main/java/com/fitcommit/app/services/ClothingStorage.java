@@ -8,8 +8,10 @@ import com.fitcommit.app.models.ClosetItem;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public final class ClothingStorage {
     private static final String PREF_NAME = "fitcommit_closet";
@@ -171,7 +173,9 @@ public final class ClothingStorage {
 
     private static List<ClosetItem> loadFromKey(Context context, String key) {
         List<ClosetItem> items = new ArrayList<>();
-        SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String userId = new TokenManager(context).getUserId();
+        if (userId == null) return items;
+        SharedPreferences prefs = preferences(context, userId);
         String raw = prefs.getString(key, "[]");
         try {
             JSONArray array = new JSONArray(raw);
@@ -200,11 +204,39 @@ public final class ClothingStorage {
         return items;
     }
 
-    public static void clear(Context context) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .clear()
-                .apply();
+    private static SharedPreferences preferences(Context context, String userId) {
+        return context.getSharedPreferences(PREF_NAME + "_" + accountKey(userId), Context.MODE_PRIVATE);
+    }
+
+    private static String accountKey(String userId) {
+        return UUID.fromString(userId).toString();
+    }
+
+    public static File accountImageDirectory(Context context, String folder) {
+        String userId = new TokenManager(context).getUserId();
+        if (userId == null) return null;
+        return accountImageDirectory(context, folder, userId);
+    }
+
+    private static File accountImageDirectory(Context context, String folder, String userId) {
+        return new File(new File(context.getFilesDir(), folder), accountKey(userId));
+    }
+
+    public static void clearAccount(Context context, String userId) {
+        preferences(context, userId).edit().clear().apply();
+        for (String folder : new String[]{"closet_originals", "closet_remote_cache"}) {
+            File directory = accountImageDirectory(context, folder, userId);
+            File[] images = directory.listFiles();
+            if (images == null) continue;
+            for (File image : images) {
+                if (image.isFile() && !image.delete()) {
+                    android.util.Log.w("ClothingStorage", "Could not delete a local clothing image.");
+                }
+            }
+            if (!directory.delete()) {
+                android.util.Log.w("ClothingStorage", "Could not remove the account image directory.");
+            }
+        }
     }
 
     private static void persist(Context context, List<ClosetItem> items) {
@@ -212,6 +244,8 @@ public final class ClothingStorage {
     }
 
     private static void persist(Context context, List<ClosetItem> items, String key) {
+        String userId = new TokenManager(context).getUserId();
+        if (userId == null) return;
         JSONArray array = new JSONArray();
         for (ClosetItem item : items) {
             JSONObject object = new JSONObject();
@@ -235,7 +269,7 @@ public final class ClothingStorage {
             } catch (Exception ignored) {
             }
         }
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        preferences(context, userId)
                 .edit()
                 .putString(key, array.toString())
                 .apply();

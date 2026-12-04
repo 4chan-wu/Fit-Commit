@@ -41,8 +41,8 @@ public final class BackgroundRemover {
         }
 
         Bitmap output = scaleDown(source, 2000);
-        File dir = new File(context.getFilesDir(), "closet_originals");
-        if (!dir.exists() && !dir.mkdirs()) {
+        File dir = ClothingStorage.accountImageDirectory(context, "closet_originals");
+        if (dir == null || (!dir.exists() && !dir.mkdirs())) {
             throw new IllegalStateException("이미지 저장 폴더를 만들 수 없습니다.");
         }
 

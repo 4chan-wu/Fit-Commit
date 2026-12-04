@@ -46,12 +46,15 @@ public class AuthService {
             public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
                 LoginResponse body = response.body();
                 if (response.isSuccessful() && body != null && body.getAccessToken() != null) {
-                    tokenManager.saveSupabaseSession(
+                    if (!tokenManager.saveSupabaseSession(
                             body.getAccessToken(),
                             body.getRefreshToken(),
                             body.getExpiresAt(),
                             body.getUser() == null ? null : body.getUser().getId()
-                    );
+                    )) {
+                        callback.onError(context.getString(R.string.auth_error_secure_storage));
+                        return;
+                    }
                     callback.onSuccess(body);
                     return;
                 }
@@ -113,12 +116,15 @@ public class AuthService {
             public void onResponse(Call<LoginResponse> call, Response<LoginResponse> response) {
                 LoginResponse body = response.body();
                 if (response.isSuccessful() && body != null && body.getAccessToken() != null) {
-                    tokenManager.saveSupabaseSession(
+                    if (!tokenManager.saveSupabaseSession(
                             body.getAccessToken(),
                             body.getRefreshToken(),
                             body.getExpiresAt(),
                             body.getUser() == null ? tokenManager.getUserId() : body.getUser().getId()
-                    );
+                    )) {
+                        callback.onError(context.getString(R.string.auth_error_secure_storage));
+                        return;
+                    }
                     callback.onSuccess(body);
                     return;
                 }
@@ -141,7 +147,8 @@ public class AuthService {
 
     public void deleteAccount(AuthCallback<Void> callback) {
         String accessToken = tokenManager.getAccessToken();
-        if (accessToken == null || accessToken.trim().isEmpty()) {
+        String userId = tokenManager.getUserId();
+        if (userId == null || accessToken == null || accessToken.trim().isEmpty()) {
             callback.onError(context.getString(R.string.auth_error_login_required));
             return;
         }
@@ -153,7 +160,9 @@ public class AuthService {
             @Override
             public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
                 if (response.isSuccessful()) {
-                    tokenManager.clear();
+                    ClothingStorage.clearAccount(context, userId);
+                    BodyMeasurementStorage.clearAccount(context, userId);
+                    if (userId.equals(tokenManager.getUserId())) tokenManager.clear();
                     callback.onSuccess(null);
                     return;
                 }

@@ -102,18 +102,22 @@ extension View {
 }
 
 struct FitPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .bold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
+            .padding(.vertical, 8)
+            .frame(minHeight: 56)
             .background(
-                configuration.isPressed ? FitcommitDesign.primaryDark : FitcommitDesign.primary,
+                isEnabled ? (configuration.isPressed ? FitcommitDesign.primaryDark : FitcommitDesign.primary) : Color.secondary,
                 in: RoundedRectangle(cornerRadius: FitcommitDesign.buttonRadius, style: .continuous)
             )
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(FitcommitMotion.press, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : FitcommitMotion.press, value: configuration.isPressed)
     }
 }
 

@@ -12,6 +12,8 @@ final class AuthenticationManager: ObservableObject {
     private static let userIDKey = "supabase_user_id"
     private static let expiresAtKey = "supabase_expires_at"
     var isUnlocked = false
+    private var refreshTask: Task<String, Error>?
+    private var sessionGeneration = UUID()
 
     @Published private(set) var isLoggedIn: Bool
 
@@ -25,17 +27,20 @@ final class AuthenticationManager: ObservableObject {
 
     init() {
         self.isLoggedIn = KeychainStore.read(Self.accessTokenKey) != nil
+            && KeychainStore.read(Self.userIDKey) != nil
     }
 
     func signIn(email: String, password: String) async throws {
         let response: LoginResponse = try await request(
-            path: "token?grant_type=password",
+            path: "token",
+            queryItems: [URLQueryItem(name: "grant_type", value: "password")],
             payload: LoginRequest(email: email, password: password)
         )
-        guard !response.accessToken.isEmpty, !response.user.id.isEmpty else {
+        guard !response.accessToken.isEmpty, UUID(uuidString: response.user.id) != nil else {
             throw AuthenticationError.invalidResponse
         }
 
+        endPendingRefresh()
         KeychainStore.write(response.accessToken, key: Self.accessTokenKey)
         KeychainStore.write(response.refreshToken, key: Self.refreshTokenKey)
         KeychainStore.write(response.user.id, key: Self.userIDKey)
@@ -54,20 +59,42 @@ final class AuthenticationManager: ObservableObject {
         if expiresAt == 0 || expiresAt > Int(Date().timeIntervalSince1970) + 60 {
             return token
         }
+        if let refreshTask {
+            return try await refreshTask.value
+        }
 
         guard let refreshToken = KeychainStore.read(Self.refreshTokenKey) else {
             logout()
             return nil
         }
-        let response: LoginResponse = try await request(
-            path: "token?grant_type=refresh_token",
-            payload: RefreshRequest(refreshToken: refreshToken)
-        )
-        KeychainStore.write(response.accessToken, key: Self.accessTokenKey)
-        KeychainStore.write(response.refreshToken, key: Self.refreshTokenKey)
-        KeychainStore.write(response.user.id, key: Self.userIDKey)
-        KeychainStore.write(response.expiresAt.map(String.init), key: Self.expiresAtKey)
-        return response.accessToken
+        let generation = sessionGeneration
+        let task = Task {
+            let response: LoginResponse = try await request(
+                path: "token",
+                queryItems: [URLQueryItem(name: "grant_type", value: "refresh_token")],
+                payload: RefreshRequest(refreshToken: refreshToken)
+            )
+            try Task.checkCancellation()
+            guard sessionGeneration == generation, response.user.id == currentUserID else {
+                throw URLError(.userAuthenticationRequired)
+            }
+            KeychainStore.write(response.accessToken, key: Self.accessTokenKey)
+            KeychainStore.write(response.refreshToken, key: Self.refreshTokenKey)
+            KeychainStore.write(response.expiresAt.map(String.init), key: Self.expiresAtKey)
+            return response.accessToken
+        }
+        refreshTask = task
+        defer {
+            if sessionGeneration == generation {
+                refreshTask = nil
+            }
+        }
+        do {
+            return try await task.value
+        } catch AuthenticationError.sessionExpired {
+            if sessionGeneration == generation { logout() }
+            throw AuthenticationError.sessionExpired
+        }
     }
 
     @discardableResult
@@ -117,27 +144,46 @@ final class AuthenticationManager: ObservableObject {
     }
 
     func logout() {
+        endPendingRefresh()
         KeychainStore.delete(Self.accessTokenKey)
         KeychainStore.delete(Self.refreshTokenKey)
         KeychainStore.delete(Self.userIDKey)
         KeychainStore.delete(Self.expiresAtKey)
 
-        DispatchQueue.main.async {
-            self.lock()
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) {
-                self.isLoggedIn = false
-            }
-        }
+        lock()
+        isLoggedIn = false
     }
 
-    func refreshLoginStateFromStorage() {
-        DispatchQueue.main.async {
-            self.isLoggedIn = KeychainStore.read(Self.accessTokenKey) != nil
+    private func endPendingRefresh() {
+        sessionGeneration = UUID()
+        refreshTask?.cancel()
+        refreshTask = nil
+    }
+
+    func deleteAccount(userID: String) async throws {
+        guard let baseURL = SupabaseConfiguration.projectURL,
+              let apiKey = SupabaseConfiguration.anonKey else {
+            throw AuthenticationError.invalidBackendURL
+        }
+        guard currentUserID == userID, let token = try await validAccessToken(),
+              currentUserID == userID else {
+            throw AuthenticationError.sessionExpired
+        }
+        var request = URLRequest(url: baseURL.appending(path: "functions/v1/delete-account"))
+        request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode),
+              (try? JSONDecoder().decode(AccountDeletionResponse.self, from: data))?.deleted == true else {
+            throw AuthenticationError.server("계정 삭제를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.")
         }
     }
 
     private func request<Response: Decodable, Payload: Encodable>(
         path: String,
+        queryItems: [URLQueryItem] = [],
         payload: Payload
     ) async throws -> Response {
         guard let baseURL = SupabaseConfiguration.authURL,
@@ -145,7 +191,9 @@ final class AuthenticationManager: ObservableObject {
             throw AuthenticationError.invalidBackendURL
         }
 
-        var request = URLRequest(url: baseURL.appending(path: path))
+        let endpoint = baseURL.appending(path: path)
+        let url = queryItems.isEmpty ? endpoint : endpoint.appending(queryItems: queryItems)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -158,10 +206,18 @@ final class AuthenticationManager: ObservableObject {
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             let apiError = try? JSONDecoder().decode(APIError.self, from: data)
+            if queryItems.contains(URLQueryItem(name: "grant_type", value: "refresh_token")),
+               httpResponse.statusCode == 401 || ["refresh_token_not_found", "refresh_token_already_used", "session_not_found"].contains(apiError?.errorCode ?? "") {
+                throw AuthenticationError.sessionExpired
+            }
             throw AuthenticationError.server(apiError?.displayMessage ?? "Supabase 인증 요청에 실패했습니다.")
         }
         return try JSONDecoder().decode(Response.self, from: data)
     }
+}
+
+private struct AccountDeletionResponse: Decodable {
+    let deleted: Bool
 }
 
 private struct LoginRequest: Encodable {
@@ -223,6 +279,7 @@ private struct SignUpResponse: Decodable {
 }
 
 private struct APIError: Decodable {
+    let errorCode: String?
     let detail: String?
     let message: String?
     let msg: String?
@@ -230,6 +287,7 @@ private struct APIError: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case detail, message, msg
+        case errorCode = "error_code"
         case errorDescription = "error_description"
     }
 
@@ -239,6 +297,7 @@ private struct APIError: Decodable {
 enum AuthenticationError: LocalizedError {
     case invalidBackendURL
     case invalidResponse
+    case sessionExpired
     case server(String)
 
     var errorDescription: String? {
@@ -247,6 +306,8 @@ enum AuthenticationError: LocalizedError {
             return "Supabase URL 또는 공개 키가 설정되지 않았습니다."
         case .invalidResponse:
             return "Supabase 인증 응답을 확인할 수 없습니다."
+        case .sessionExpired:
+            return "로그인 세션이 만료되었습니다. 다시 로그인해 주세요."
         case .server(let message):
             return message
         }

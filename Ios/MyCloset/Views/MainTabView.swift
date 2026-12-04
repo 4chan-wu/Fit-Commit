@@ -24,6 +24,12 @@ enum FitcommitTab: CaseIterable, Identifiable {
     case aiChat
     case profile
 
+    static let isAIChatEnabled = false
+
+    static var visibleTabs: [Self] {
+        allCases.filter { isAIChatEnabled || $0 != .aiChat }
+    }
+
     var id: Self { self }
 
     var title: String {
@@ -147,7 +153,7 @@ private struct LiquidGlassFloatingBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(FitcommitTab.allCases) { tab in
+            ForEach(FitcommitTab.visibleTabs) { tab in
                 LiquidGlassTabItem(
                     tab: tab,
                     selectedTab: $selectedTab,

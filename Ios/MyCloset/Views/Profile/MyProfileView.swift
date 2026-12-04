@@ -8,11 +8,17 @@ struct MyProfileView: View {
     @AppStorage("useFaceID") private var useFaceID: Bool = false
     @AppStorage("autoLogin") private var autoLogin: Bool = true
     @EnvironmentObject private var authManager: AuthenticationManager
+    @Environment(\.modelContext) private var modelContext
     @Binding private var isTabBarHidden: Bool
     
     @State private var showHistory = false
     @State private var authFailed = false
     @State private var authErrorMessage = ""
+    @State private var confirmsAccountDeletion = false
+    @State private var isDeletingAccount = false
+    @State private var accountDeletionMessage = ""
+    @State private var showsAccountDeletionResult = false
+    @State private var serverAccountDeleted = false
 
     init(isTabBarHidden: Binding<Bool> = .constant(false)) {
         self._isTabBarHidden = isTabBarHidden
@@ -36,18 +42,20 @@ struct MyProfileView: View {
                         }
                         .buttonStyle(.plain)
 
-                        NavigationLink {
-                            tabBarHiddenDestination {
-                                ChatHistoryView()
+                        if FitcommitTab.isAIChatEnabled {
+                            NavigationLink {
+                                tabBarHiddenDestination {
+                                    ChatHistoryView()
+                                }
+                            } label: {
+                                ProfileActionRow(
+                                    title: "채팅 기록",
+                                    systemImage: "message",
+                                    showsChevron: true
+                                )
                             }
-                        } label: {
-                            ProfileActionRow(
-                                title: "채팅 기록",
-                                systemImage: "message",
-                                showsChevron: true
-                            )
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
 
@@ -118,6 +126,14 @@ struct MyProfileView: View {
                 }
                 .buttonStyle(.plain)
 
+                Button(role: .destructive) {
+                    confirmsAccountDeletion = true
+                } label: {
+                    ProfileActionRow(title: isDeletingAccount ? "계정 삭제 중…" : "계정 삭제", systemImage: "person.crop.circle.badge.minus")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+
                 Spacer().frame(height: 120)
             }
             .padding(.horizontal, 20)
@@ -125,6 +141,20 @@ struct MyProfileView: View {
             .fitResponsiveContent()
         }
         .background(FitcommitDesign.canvas.ignoresSafeArea())
+        .disabled(isDeletingAccount)
+        .alert("계정을 삭제할까요?", isPresented: $confirmsAccountDeletion) {
+            Button("삭제", role: .destructive) { Task { await deleteAccount() } }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("계정, 옷장, 업로드한 사진과 이 기기에 저장된 측정 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.")
+        }
+        .alert(serverAccountDeleted ? "계정 삭제됨" : "계정 삭제 실패", isPresented: $showsAccountDeletionResult) {
+            Button("확인") {
+                if serverAccountDeleted { authManager.logout() }
+            }
+        } message: {
+            Text(accountDeletionMessage)
+        }
         .navigationTitle("마이 페이지")
         .navigationDestination(isPresented: $showHistory) {
             tabBarHiddenDestination {
@@ -271,8 +301,24 @@ struct MyProfileView: View {
     }
 
     private func handleLogoutTapped() {
-        print("로그아웃 실행됨")
         authManager.logout()
+    }
+
+    private func deleteAccount() async {
+        guard !isDeletingAccount, let userID = authManager.currentUserID else { return }
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
+        do {
+            try await authManager.deleteAccount(userID: userID)
+            serverAccountDeleted = true
+            try AccountStorage.deleteLocalData(userID: userID, context: modelContext)
+            authManager.logout()
+        } catch {
+            accountDeletionMessage = serverAccountDeleted
+                ? "서버 계정은 삭제됐지만 기기 데이터 일부를 지우지 못했습니다. 이 계정에서 로그아웃합니다."
+                : error.localizedDescription
+            showsAccountDeletionResult = true
+        }
     }
 }
 

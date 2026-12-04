@@ -221,7 +221,10 @@ struct ScanHistoryView: View {
 
     private func fetchSavedRooms() {
         let fileManager = FileManager.default
-        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+        savedRooms = []
+        guard let userID = AuthenticationManager.shared.currentUserID,
+              let documentsURL = try? AccountStorage.roomDirectory(userID: userID),
+              fileManager.fileExists(atPath: documentsURL.path) else {
             return
         }
 

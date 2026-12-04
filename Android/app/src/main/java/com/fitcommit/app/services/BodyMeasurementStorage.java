@@ -74,8 +74,9 @@ public final class BodyMeasurementStorage {
                 .apply();
     }
 
-    public static void clearAll(Context context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply();
+    public static void clearAccount(Context context, String userId) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().remove("measurements_" + userId).apply();
     }
 
     private static String keyForCurrentUser(Context context) {
