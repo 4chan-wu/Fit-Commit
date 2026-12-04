@@ -2,14 +2,18 @@ package com.fitcommit.app.views;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.BitmapFactory;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.Location;
 import android.location.LocationManager;
+import android.os.Build;
+import android.provider.Settings;
 import android.net.Uri;
 import android.os.CancellationSignal;
 import android.util.AttributeSet;
@@ -29,6 +33,8 @@ import com.fitcommit.app.services.TokenManager;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -41,31 +47,20 @@ import okhttp3.Response;
 
 public final class HomeWeatherPanel extends LinearLayout {
     public static final int LOCATION_REQUEST = 4201;
-    private static final String CITY_KEY = "city";
+    private static final String ASKED_PERMISSION = "asked_location_permission";
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .callTimeout(12, TimeUnit.SECONDS).followRedirects(false).build();
     private static final MediaType JSON = MediaType.get("application/json");
-    private static final Place[] CITIES = {
-        new Place("seoul", R.string.weather_city_seoul, 37.57, 126.98),
-        new Place("busan", R.string.weather_city_busan, 35.18, 129.08),
-        new Place("incheon", R.string.weather_city_incheon, 37.46, 126.71),
-        new Place("daegu", R.string.weather_city_daegu, 35.87, 128.6),
-        new Place("daejeon", R.string.weather_city_daejeon, 36.35, 127.38),
-        new Place("gwangju", R.string.weather_city_gwangju, 35.16, 126.85),
-        new Place("ulsan", R.string.weather_city_ulsan, 35.54, 129.31),
-        new Place("sejong", R.string.weather_city_sejong, 36.48, 127.29),
-        new Place("jeju", R.string.weather_city_jeju, 33.5, 126.53)
-    };
 
     private final SharedPreferences settings;
-    private final TextView title, temperature, details, status, tip;
-    private final View tipCard, retry, attribution, attributionText, useLocation;
+    private final TextView title, temperature, conditionText, symbol, details, rainMetric, status, tip;
+    private final View metrics, retry, attribution, attributionText;
     private final ImageView logo;
     private Place place;
     private Uri sources;
     private Call weatherCall, logoCall;
     private CancellationSignal locationSignal;
-    private boolean waitingForLocation, permissionRequested;
+    private boolean waitingForLocation, permissionRequested, waitingForSettings;
 
     public HomeWeatherPanel(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -74,30 +69,40 @@ public final class HomeWeatherPanel extends LinearLayout {
         settings = context.getSharedPreferences("fitcommit_home_weather", Context.MODE_PRIVATE);
         title = findViewById(R.id.weatherPlace);
         temperature = findViewById(R.id.weatherTemperature);
+        conditionText = findViewById(R.id.weatherCondition);
+        symbol = findViewById(R.id.weatherSymbol);
         details = findViewById(R.id.weatherDetails);
+        rainMetric = findViewById(R.id.weatherRainMetric);
+        metrics = findViewById(R.id.weatherMetrics);
         status = findViewById(R.id.weatherStatus);
         retry = findViewById(R.id.weatherRetry);
         attribution = findViewById(R.id.weatherAttribution);
         attributionText = findViewById(R.id.weatherAttributionText);
         logo = findViewById(R.id.weatherLogo);
-        tipCard = findViewById(R.id.weatherTipCard);
         tip = findViewById(R.id.weatherTip);
-        useLocation = findViewById(R.id.weatherUseLocation);
-        useLocation.setOnClickListener(v -> requestLocation());
-        findViewById(R.id.weatherChooseCity).setOnClickListener(v -> chooseCity());
-        retry.setOnClickListener(v -> loadWeather());
+        retry.setOnClickListener(v -> {
+            if (waitingForSettings) {
+                getContext().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getContext().getPackageName())));
+            } else if (place != null) {
+                loadWeather();
+            } else {
+                requestLocation();
+            }
+        });
         attribution.setOnClickListener(v -> openSources());
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        String savedCity = settings.getString(CITY_KEY, "");
-        for (Place city : CITIES) {
-            if (city.id.equals(savedCity)) {
-                place = city;
-                loadWeather();
-                break;
-            }
+        post(() -> { if (isAttachedToWindow()) requestLocation(); });
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && waitingForSettings && hasLocationPermission()) {
+            waitingForSettings = false;
+            locate();
         }
     }
 
@@ -107,65 +112,78 @@ public final class HomeWeatherPanel extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
-    private void chooseCity() {
-        String[] names = new String[CITIES.length];
-        for (int i = 0; i < CITIES.length; i++) names[i] = getContext().getString(CITIES[i].name);
-        new AlertDialog.Builder(getContext()).setTitle(R.string.weather_choose_city).setItems(names, (dialog, index) -> {
-            cancelLocation();
-            place = CITIES[index];
-            settings.edit().putString(CITY_KEY, place.id).apply();
-            loadWeather();
-        }).show();
+    private boolean hasLocationPermission() {
+        return getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void requestLocation() {
-        if (getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+        if (waitingForLocation || permissionRequested) return;
+        if (hasLocationPermission()) {
             locate();
-        } else if (getContext() instanceof Activity) {
+        } else if (!settings.getBoolean(ASKED_PERMISSION, false) && getContext() instanceof Activity) {
+            settings.edit().putBoolean(ASKED_PERMISSION, true).apply();
             permissionRequested = true;
-            ((Activity) getContext()).requestPermissions(
-                    new String[]{ Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION_REQUEST);
+            ((Activity) getContext()).requestPermissions(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION
+            }, LOCATION_REQUEST);
+        } else {
+            showLocationFailure(true);
         }
     }
 
     public void onLocationPermissionResult(boolean granted) {
         if (!permissionRequested) return;
         permissionRequested = false;
-        if (granted) locate(); else showStatus(R.string.weather_location_failed);
+        if (granted) locate(); else showLocationFailure(true);
+    }
+
+    private void showLocationFailure(boolean permissionDenied) {
+        waitingForSettings = permissionDenied;
+        showStatus(permissionDenied ? R.string.weather_permission_hint : R.string.weather_location_failed);
+        ((TextView) retry).setText(permissionDenied ? R.string.weather_open_settings : R.string.weather_retry);
+        retry.setVisibility(VISIBLE);
     }
 
     private void locate() {
         LocationManager manager = getContext().getSystemService(LocationManager.class);
-        if (manager == null) { showStatus(R.string.weather_location_failed); return; }
+        if (manager == null) { showLocationFailure(false); return; }
         cancelLocation();
         cancelWeather();
         waitingForLocation = true;
-        useLocation.setEnabled(false);
+        retry.setVisibility(GONE);
         showStatus(R.string.weather_locating);
         final CancellationSignal signal = new CancellationSignal();
         locationSignal = signal;
         try {
-            String provider = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            String provider = manager.isProviderEnabled("fused") ? "fused"
+                    : manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
                     ? LocationManager.NETWORK_PROVIDER : LocationManager.GPS_PROVIDER;
+            if (!manager.isProviderEnabled(provider)) {
+                cancelLocation();
+                showLocationFailure(false);
+                return;
+            }
             LocationManagerCompat.getCurrentLocation(manager, provider, signal,
                     ContextCompat.getMainExecutor(getContext()), location -> {
                         if (locationSignal != signal || !waitingForLocation) return;
                         cancelLocation();
-                        if (location == null) showStatus(R.string.weather_location_failed);
+                        if (location == null) showLocationFailure(false);
                         else {
-                            place = new Place("nearby", R.string.weather_nearby, location.getLatitude(), location.getLongitude());
+                            place = new Place(location.getLatitude(), location.getLongitude());
+                            title.setText(R.string.weather_nearby);
                             loadWeather();
+                            resolveArea(place, location.hasAccuracy() && location.getAccuracy() <= 1000);
                         }
                     });
             postDelayed(() -> {
                 if (locationSignal == signal) {
                     cancelLocation();
-                    showStatus(R.string.weather_location_failed);
+                    showLocationFailure(false);
                 }
             }, 10000);
         } catch (RuntimeException error) {
             cancelLocation();
-            showStatus(R.string.weather_location_failed);
+            showLocationFailure(false);
         }
     }
 
@@ -175,7 +193,6 @@ public final class HomeWeatherPanel extends LinearLayout {
         waitingForLocation = false;
         permissionRequested = false;
         if (active != null) active.cancel();
-        useLocation.setEnabled(true);
     }
 
     private void cancelWeather() {
@@ -193,10 +210,11 @@ public final class HomeWeatherPanel extends LinearLayout {
     private void loadWeather() {
         cancelWeather();
         if (place == null) return;
-        title.setText(place.name);
         temperature.setVisibility(GONE);
-        details.setVisibility(GONE);
-        tipCard.setVisibility(GONE);
+        conditionText.setVisibility(GONE);
+        symbol.setVisibility(GONE);
+        metrics.setVisibility(GONE);
+        tip.setText(R.string.weather_tip_pending);
         attribution.setVisibility(GONE);
         retry.setVisibility(GONE);
         showStatus(R.string.weather_loading);
@@ -222,7 +240,7 @@ public final class HomeWeatherPanel extends LinearLayout {
                         int degrees = value.getInt("temperature");
                         int feels = value.getInt("feelsLike");
                         Integer rain = value.isNull("rainChance") ? null : value.getInt("rainChance");
-                        int condition = conditionLabel(value.optString("condition"));
+                        String condition = value.optString("condition");
                         int advice = tipLabel(value.optString("tip"));
                         Uri link = appleUrl(value.optString("attributionUrl"));
                         Uri mark = appleUrl(value.optString("logoUrl"));
@@ -241,19 +259,23 @@ public final class HomeWeatherPanel extends LinearLayout {
 
     private void showFailure() {
         showStatus(R.string.weather_failed);
+        ((TextView) retry).setText(R.string.weather_retry);
         retry.setVisibility(VISIBLE);
     }
 
-    private void showWeather(int degrees, int feels, Integer rain, int condition, int advice, Uri link, Uri mark) {
+    private void showWeather(int degrees, int feels, Integer rain, String condition, int advice, Uri link, Uri mark) {
         status.setVisibility(GONE);
-        temperature.setText(getContext().getString(R.string.weather_temp, degrees, getContext().getString(condition)));
+        temperature.setText(getContext().getString(R.string.weather_degrees, degrees));
         temperature.setVisibility(VISIBLE);
-        String text = getContext().getString(R.string.weather_feels, feels);
-        if (rain != null) text += "\n" + getContext().getString(R.string.weather_rain_chance, rain);
-        details.setText(text);
-        details.setVisibility(VISIBLE);
+        conditionText.setText(conditionLabel(condition));
+        conditionText.setVisibility(VISIBLE);
+        symbol.setText(weatherSymbol(condition));
+        symbol.setVisibility(VISIBLE);
+        details.setText(getContext().getString(R.string.weather_feels, feels));
+        metrics.setVisibility(VISIBLE);
+        rainMetric.setVisibility(rain == null ? GONE : VISIBLE);
+        if (rain != null) rainMetric.setText(getContext().getString(R.string.weather_rain_chance, rain));
         tip.setText(advice);
-        tipCard.setVisibility(VISIBLE);
         sources = link;
         attribution.setVisibility(link == null ? GONE : VISIBLE);
         attributionText.setVisibility(VISIBLE);
@@ -312,14 +334,67 @@ public final class HomeWeatherPanel extends LinearLayout {
         }
     }
 
-    private static final class Place {
-        final String id;
-        final int name;
-        final double lat, lon;
+    private void resolveArea(Place fix, boolean neighborhoodAccurate) {
+        if (!Geocoder.isPresent()) return;
+        Geocoder geocoder = new Geocoder(getContext(), Locale.KOREA);
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                geocoder.getFromLocation(fix.lat, fix.lon, 1, addresses -> showArea(fix, neighborhoodAccurate, addresses));
+            } catch (RuntimeException ignored) {}
+        } else {
+            new Thread(() -> {
+                try { showArea(fix, neighborhoodAccurate, geocoder.getFromLocation(fix.lat, fix.lon, 1)); }
+                catch (IOException | RuntimeException ignored) {}
+            }, "fitcommit-place-name").start();
+        }
+    }
 
-        Place(String id, int name, double lat, double lon) {
-            this.id = id;
-            this.name = name;
+    private void showArea(Place fix, boolean neighborhoodAccurate, List<Address> addresses) {
+        if (addresses == null || addresses.isEmpty()) return;
+        Address address = addresses.get(0);
+        String neighborhood = null;
+        if (neighborhoodAccurate) {
+            for (String field : new String[]{address.getSubLocality(), address.getLocality(), address.getAddressLine(0)}) {
+                if (field == null) continue;
+                for (String part : field.trim().split("\\s+")) {
+                    if (part.length() > 1 && !Character.isDigit(part.charAt(0)) && isNeighborhood(part)) {
+                        neighborhood = part;
+                        break;
+                    }
+                }
+                if (neighborhood != null) break;
+            }
+        }
+        if (neighborhood == null) {
+            for (String part : new String[]{address.getSubAdminArea(), address.getLocality(), address.getAdminArea()}) {
+                if (part != null && !part.isEmpty() && !isNeighborhood(part)) {
+                    neighborhood = part;
+                    break;
+                }
+            }
+        }
+        String area = neighborhood;
+        if (area != null) post(() -> {
+            if (isAttachedToWindow() && place == fix) title.setText(area);
+        });
+    }
+
+    private static boolean isNeighborhood(String value) {
+        return value.endsWith("읍") || value.endsWith("면") || value.endsWith("동");
+    }
+
+    private static String weatherSymbol(String condition) {
+        int label = conditionLabel(condition);
+        if (label == R.string.weather_clear) return "☀";
+        if (label == R.string.weather_rain) return "☂";
+        if (label == R.string.weather_thunder) return "ϟ";
+        if (label == R.string.weather_snow) return "❄";
+        return "☁";
+    }
+
+    private static final class Place {
+        final double lat, lon;
+        Place(double lat, double lon) {
             this.lat = lat;
             this.lon = lon;
         }

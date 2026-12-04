@@ -2,23 +2,9 @@ import Combine
 import CoreLocation
 import Foundation
 
-struct WeatherPlace: Identifiable, Hashable {
-    let id: String
-    let name: String
+struct WeatherPlace: Hashable {
     let latitude: Double
     let longitude: Double
-
-    static let cities: [Self] = [
-        .init(id: "seoul", name: "서울", latitude: 37.57, longitude: 126.98),
-        .init(id: "busan", name: "부산", latitude: 35.18, longitude: 129.08),
-        .init(id: "incheon", name: "인천", latitude: 37.46, longitude: 126.71),
-        .init(id: "daegu", name: "대구", latitude: 35.87, longitude: 128.6),
-        .init(id: "daejeon", name: "대전", latitude: 36.35, longitude: 127.38),
-        .init(id: "gwangju", name: "광주", latitude: 35.16, longitude: 126.85),
-        .init(id: "ulsan", name: "울산", latitude: 35.54, longitude: 129.31),
-        .init(id: "sejong", name: "세종", latitude: 36.48, longitude: 127.29),
-        .init(id: "jeju", name: "제주", latitude: 33.5, longitude: 126.53)
-    ]
 }
 
 struct HomeWeather: Decodable {
@@ -76,27 +62,35 @@ struct HomeWeather: Decodable {
 }
 
 final class HomeWeatherLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
+    enum Failure { case denied, unavailable }
+
     @Published private(set) var place: WeatherPlace?
+    @Published private(set) var areaName: String?
     @Published private(set) var isLocating = false
-    @Published private(set) var errorMessage: String?
+    @Published private(set) var failure: Failure?
     private let manager = CLLocationManager()
+    private let geocoder = CLGeocoder()
+    private var lookup: Task<Void, Never>?
+    private var isRequestingFix = false
 
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
     func locate() {
-        errorMessage = nil
+        guard !isLocating else { return }
+        failure = nil
         isLocating = true
         checkAuthorization()
     }
 
     func cancel() {
+        lookup?.cancel()
+        geocoder.cancelGeocode()
         isLocating = false
-        errorMessage = nil
-        place = nil
+        isRequestingFix = false
         manager.stopUpdatingLocation()
     }
 
@@ -107,24 +101,49 @@ final class HomeWeatherLocation: NSObject, ObservableObject, CLLocationManagerDe
     private func checkAuthorization() {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
-        case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
-        default: unavailable()
+        case .authorizedAlways, .authorizedWhenInUse:
+            guard !isRequestingFix else { return }
+            isRequestingFix = true
+            manager.requestLocation()
+        default: finish(.denied)
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard isLocating else { return }
-        guard let coordinate = locations.last?.coordinate else { unavailable(); return }
-        isLocating = false
-        place = .init(id: "nearby", name: "내 위치 주변", latitude: coordinate.latitude, longitude: coordinate.longitude)
+        guard let fix = locations.last, fix.horizontalAccuracy >= 0 else { finish(.unavailable); return }
+        finish(nil)
+        let resolved = WeatherPlace(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+        areaName = nil
+        place = resolved
+
+        // The place name is for display only. The forecast request uses rounded coordinates.
+        lookup?.cancel()
+        geocoder.cancelGeocode()
+        lookup = Task {
+            guard let placemark = try? await geocoder.reverseGeocodeLocation(fix, preferredLocale: Locale(identifier: "ko_KR")).first,
+                  !Task.isCancelled, place == resolved else { return }
+            let candidates = [placemark.subLocality, placemark.locality, placemark.name].compactMap { $0 }
+            let neighborhood = candidates.flatMap { $0.split(whereSeparator: \.isWhitespace) }
+                .first { $0.count > 1 && $0.first?.isNumber == false && ["읍", "면", "동"].contains(String($0.suffix(1))) }
+            if fix.horizontalAccuracy <= 1000, let neighborhood {
+                areaName = String(neighborhood)
+            } else {
+                let fallback = [placemark.subAdministrativeArea, placemark.locality, placemark.administrativeArea]
+                    .compactMap { $0 }
+                    .first { !$0.isEmpty && !["읍", "면", "동"].contains(String($0.suffix(1))) }
+                areaName = fallback
+            }
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if isLocating { unavailable() }
+        if isLocating { finish(.unavailable) }
     }
 
-    private func unavailable() {
+    private func finish(_ error: Failure?) {
         isLocating = false
-        errorMessage = "현재 위치를 확인할 수 없어요. 도시를 선택해 주세요."
+        isRequestingFix = false
+        failure = error
     }
 }

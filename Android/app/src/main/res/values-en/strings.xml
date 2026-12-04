@@ -362,15 +362,11 @@
     <string name="weather_home_title">What should I wear today?</string>
     <string name="weather_today">Today’s weather</string>
     <string name="weather_nearby">Near me</string>
-    <string name="weather_choose_location">Use your location or choose a city to see its weather.</string>
-    <string name="weather_use_location">Use my location</string>
-    <string name="weather_choose_city">Choose a city</string>
     <string name="weather_loading">Loading weather…</string>
     <string name="weather_locating">Finding your location…</string>
-    <string name="weather_location_failed">Couldn’t find your location. You can choose a city.</string>
+    <string name="weather_location_failed">Couldn’t find your location. Check whether location services are on.</string>
     <string name="weather_failed">Couldn’t load the weather.</string>
     <string name="weather_retry">Try again</string>
-    <string name="weather_temp">%1$d° · %2$s</string>
     <string name="weather_feels">Feels like %1$d°</string>
     <string name="weather_rain_chance">Peak chance of precipitation in the next 6 hours: %1$d%%</string>
     <string name="weather_attribution">Apple Weather data sources</string>
@@ -389,13 +385,8 @@
     <string name="weather_thunder">Thunderstorms</string>
     <string name="weather_snow">Snow or sleet</string>
     <string name="weather_current">Current temperature</string>
-    <string name="weather_city_seoul">Seoul</string>
-    <string name="weather_city_busan">Busan</string>
-    <string name="weather_city_incheon">Incheon</string>
-    <string name="weather_city_daegu">Daegu</string>
-    <string name="weather_city_daejeon">Daejeon</string>
-    <string name="weather_city_gwangju">Gwangju</string>
-    <string name="weather_city_ulsan">Ulsan</string>
-    <string name="weather_city_sejong">Sejong</string>
-    <string name="weather_city_jeju">Jeju</string>
+    <string name="weather_permission_hint">Allow location access to see the weather near you.</string>
+    <string name="weather_open_settings">Open location settings</string>
+    <string name="weather_tip_pending">Your outfit tip will appear when the weather loads.</string>
+    <string name="weather_degrees">%1$d°</string>
 </resources>

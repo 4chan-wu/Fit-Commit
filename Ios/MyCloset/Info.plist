@@ -4,8 +4,6 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>현재 위치 주변의 날씨와 옷차림 팁을 보여드리기 위해 위치를 사용합니다.</string>
-	<key>NSLocationDefaultAccuracyReduced</key>
-	<true/>
 	<key>FITCOMMIT_SUPABASE_ANON_KEY</key>
 	<string>$(FITCOMMIT_SUPABASE_ANON_KEY)</string>
 	<key>FITCOMMIT_ANALYSIS_URL</key>
