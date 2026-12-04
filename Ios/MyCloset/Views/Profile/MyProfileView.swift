@@ -122,7 +122,9 @@ struct MyProfileView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
+            .fitResponsiveContent()
         }
+        .background(FitcommitDesign.canvas.ignoresSafeArea())
         .navigationTitle("마이 페이지")
         .navigationDestination(isPresented: $showHistory) {
             tabBarHiddenDestination {

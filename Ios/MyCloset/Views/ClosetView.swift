@@ -55,8 +55,9 @@ struct ClosetView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 120)
+                .fitResponsiveContent()
             }
-            .background(Color(uiColor: .systemBackground))
+            .background(FitcommitDesign.canvas.ignoresSafeArea())
             .navigationTitle("내 옷장")
             .navigationBarTitleDisplayMode(.large)
             .environment(\.isFloatingTabBarVisible, bridgedTabBarVisibility)
@@ -327,8 +328,7 @@ struct ClosetView: View {
     private var closetItemsGrid: some View {
         LazyVGrid(
             columns: [
-                GridItem(.flexible(), spacing: 16),
-                GridItem(.flexible(), spacing: 16),
+                GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 16),
             ],
             spacing: 16
         ) {

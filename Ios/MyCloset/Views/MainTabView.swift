@@ -66,6 +66,7 @@ extension EnvironmentValues {
 
 struct MainTabView: View {
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var liquidSelectionNamespace
 
     @State private var selectedTab: FitcommitTab = .home
@@ -73,7 +74,7 @@ struct MainTabView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            BackgroundBlurView()
+            FitcommitDesign.canvas
                 .ignoresSafeArea()
 
             activeTabView
@@ -84,19 +85,19 @@ struct MainTabView: View {
                     selectedTab: $selectedTab,
                     namespace: liquidSelectionNamespace
                 )
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 12)
                 .padding(.bottom, 8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemBackground))
+        .background(FitcommitDesign.canvas)
         .environment(\.isFloatingTabBarVisible, floatingTabBarVisibility)
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: selectedTab)
-        .animation(.easeInOut(duration: 0.22), value: isTabBarHidden)
+        .animation(reduceMotion ? nil : FitcommitMotion.tabSelection, value: selectedTab)
+        .animation(reduceMotion ? nil : FitcommitMotion.tabVisibility, value: isTabBarHidden)
         .onChange(of: selectedTab) { _, _ in
-            withAnimation(.easeInOut(duration: 0.22)) {
+            withAnimation(reduceMotion ? nil : FitcommitMotion.tabVisibility) {
                 isTabBarHidden = false
             }
         }
@@ -107,7 +108,7 @@ struct MainTabView: View {
         Binding(
             get: { !isTabBarHidden },
             set: { isVisible in
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(reduceMotion ? nil : FitcommitMotion.tabVisibility) {
                     isTabBarHidden = !isVisible
                 }
             }
@@ -118,7 +119,11 @@ struct MainTabView: View {
     private var activeTabView: some View {
         switch selectedTab {
         case .home:
-            HomeView()
+            HomeView {
+                withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
+                    selectedTab = .closet
+                }
+            }
         case .closet:
             ClosetView()
         case .aiChat:
@@ -152,21 +157,15 @@ private struct LiquidGlassFloatingBar: View {
             }
         }
         .padding(6)
-        .frame(maxWidth: 390)
-        .background {
-            Capsule(style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    Capsule(style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 0.8)
-                }
-        }
+        .frame(maxWidth: FitcommitDesign.navigationMaxWidth)
+        .fitLiquidGlass(cornerRadius: 22, interactive: true)
         .frame(maxWidth: .infinity, alignment: .bottom)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.68), trigger: feedbackTrigger)
     }
 }
 
 private struct LiquidGlassTabItem: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tab: FitcommitTab
     @Binding var selectedTab: FitcommitTab
     let namespace: Namespace.ID
@@ -179,7 +178,7 @@ private struct LiquidGlassTabItem: View {
     var body: some View {
         Button {
             feedbackTrigger += 1
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.72, blendDuration: 0.08)) {
+            withAnimation(reduceMotion ? nil : FitcommitMotion.tabSelection) {
                 selectedTab = tab
             }
         } label: {
@@ -188,7 +187,6 @@ private struct LiquidGlassTabItem: View {
                     .symbolRenderingMode(.hierarchical)
                     .font(.system(size: 20, weight: .regular, design: .rounded))
                     .scaleEffect(isSelected ? 1.12 : 1)
-                    .symbolEffect(.bounce, value: isSelected)
 
                 if isSelected {
                     Text(tab.title)
@@ -197,20 +195,16 @@ private struct LiquidGlassTabItem: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .leading)))
                 }
             }
-            .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+            .foregroundStyle(isSelected ? FitcommitDesign.primary : Color.secondary)
             .frame(maxWidth: .infinity)
             .frame(height: 54)
             .background {
                 if isSelected {
                     Capsule(style: .continuous)
-                        .fill(.regularMaterial)
+                        .fill(FitcommitDesign.primarySoft.opacity(0.92))
                         .overlay {
                             Capsule(style: .continuous)
-                                .fill(Color.blue.opacity(0.13))
-                        }
-                        .overlay {
-                            Capsule(style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8)
+                                .strokeBorder(FitcommitDesign.primary.opacity(0.12), lineWidth: 0.8)
                         }
                         .matchedGeometryEffect(
                             id: "liquid-glass-selection",
@@ -232,7 +226,7 @@ private struct LiquidTabPressButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.68), value: configuration.isPressed)
+            .animation(FitcommitMotion.press, value: configuration.isPressed)
     }
 }
 

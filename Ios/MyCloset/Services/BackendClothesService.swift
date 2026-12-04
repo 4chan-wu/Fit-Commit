@@ -493,7 +493,7 @@ struct BackendClothesRow: Decodable {
         if let value = try? container.decodeIfPresent(String.self, forKey: .wardrobeID) {
             wardrobeID = value
         } else if let value = try? container.decodeIfPresent(Int.self, forKey: .wardrobeID) {
-            wardrobeID = value.map(String.init)
+            wardrobeID = String(value)
         } else {
             wardrobeID = nil
         }
