@@ -122,7 +122,7 @@ struct LoginView: View {
 
     private var header: some View {
         VStack(spacing: 0) {
-            Image("FitcommitLoginMark")
+            Image("FittreeLoginMark")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 72, height: 72)
