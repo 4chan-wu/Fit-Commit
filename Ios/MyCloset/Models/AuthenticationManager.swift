@@ -107,6 +107,7 @@ final class AuthenticationManager: ObservableObject {
         let nickname = email.split(separator: "@").first.map(String.init) ?? "user"
         let response: SignUpResponse = try await request(
             path: "signup",
+            queryItems: [URLQueryItem(name: "redirect_to", value: SupabaseConfiguration.signUpRedirectURL)],
             payload: SignUpRequest(
                 email: email,
                 password: password,

@@ -42,6 +42,15 @@ AI 채팅은 서버에서 기본적으로 비활성화됨. 공개하기 전에
 거부되는지 확인함. 활성화는 `AI_CHAT_ENABLED=true`를 별도로 설정했을 때에만 이뤄짐.
 초기 호출 한도는 계정당 분당 5회, 전체 UTC 하루 500회이며 초과 시 OpenAI에 요청을 보내지 않음.
 
+## 이메일 가입 인증
+
+GitHub Pages에 `docs/auth/callback.html`을 배포한 뒤, 운영 Supabase의
+**Authentication → URL Configuration**에서 **Site URL**과 **Redirect URLs**에
+`https://4chan-wu.github.io/Fit-Commit/auth/callback.html`을 설정함. Site URL은
+이동 주소를 보내지 않는 예전 앱 버전의 기본 주소로 사용됨.
+Confirm sign up 메일은 Supabase가 이동 주소를 포함해 생성하는 `{{ .ConfirmationURL }}`을 사용함.
+설정 후 새 인증 메일을 발급해 브라우저에서 결과를 확인하고 앱에서 로그인함.
+
 ## 홈 날씨
 
 iOS와 Android는 동일한 `home-weather` Edge Function을 호출함. Apple Developer에서 WeatherKit

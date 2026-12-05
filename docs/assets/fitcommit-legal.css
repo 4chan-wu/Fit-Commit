@@ -63,6 +63,11 @@ a { color: inherit; }
 
 .auth-check { color: #fff; font-size: 38px; font-weight: 900; line-height: 1; }
 .auth-eyebrow { background: var(--fit-primary-soft); color: var(--fit-primary-dark); }
+.auth-card[data-state="failed"] .auth-visual,
+.auth-card[data-state="expired"] .auth-visual {
+  background: #9b4323;
+  box-shadow: 0 12px 28px rgba(155, 67, 35, 0.2);
+}
 
 .auth-card h1 {
   margin: 16px 0 12px;
@@ -87,6 +92,7 @@ a { color: inherit; }
 
 .primary-action:hover { background: var(--fit-primary-dark); }
 .auth-help { margin-top: 14px; color: var(--fit-muted); font-size: 13px; }
+.auth-help:empty { display: none; }
 
 .site-shell {
   width: min(100% - 32px, 920px);
