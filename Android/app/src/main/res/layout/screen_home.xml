@@ -15,7 +15,7 @@
             android:accessibilityHeading="true"
             android:contentDescription="@string/app_name"
             android:scaleType="fitCenter"
-            android:src="@drawable/fitcommit_wordmark"
+            android:src="@drawable/fittree_wordmark"
             android:tint="@color/fit_primary_dark" />
     </FrameLayout>
 
