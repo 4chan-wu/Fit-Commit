@@ -168,6 +168,11 @@ public final class HomeWeatherPanel extends LinearLayout {
 
     private void locate() {
         if (!showConnectionState()) return;
+        if (getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            showLocationFailure(true);
+            return;
+        }
         LocationManager manager = getContext().getSystemService(LocationManager.class);
         if (manager == null) { showLocationFailure(false); return; }
         cancelLocation();
@@ -203,6 +208,9 @@ public final class HomeWeatherPanel extends LinearLayout {
                     showLocationFailure(false);
                 }
             }, 10000);
+        } catch (SecurityException error) {
+            cancelLocation();
+            showLocationFailure(!hasLocationPermission());
         } catch (RuntimeException error) {
             cancelLocation();
             showLocationFailure(false);

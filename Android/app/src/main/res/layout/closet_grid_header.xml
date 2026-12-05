@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:focusableInTouchMode="true"
@@ -72,7 +73,7 @@
                 android:layout_height="19dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_search"
-                android:tint="@color/fit_text_secondary" />
+                tools:ignore="UseAppTint" android:tint="@color/fit_text_secondary" />
 
             <EditText
                 android:id="@+id/closetSearchInput"
@@ -112,7 +113,7 @@
             android:foreground="?android:attr/selectableItemBackground"
             android:padding="12dp"
             android:src="@drawable/ic_filter"
-            android:tint="@color/fit_text" />
+            tools:ignore="UseAppTint" android:tint="@color/fit_text" />
     </LinearLayout>
 
     <LinearLayout

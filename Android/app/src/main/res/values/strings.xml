@@ -384,7 +384,7 @@
     <string name="weather_permission_hint">위치를 허용하면 주변 날씨를 자동으로 보여드려요.</string>
     <string name="weather_open_settings">위치 설정 열기</string>
     <string name="weather_degrees">%1$d°</string>
-    <string name="weather_percent">%1$d%%</string>
+    <string name="weather_percent" translatable="false">%1$d%%</string>
     <string name="weather_summary_snow">눈이나 진눈깨비가 내려요. 미끄러운 길을 조심하세요.</string>
     <string name="weather_summary_rain">비가 내려요. 외출할 때 우산을 챙기세요.</string>
     <string name="weather_summary_mixed">앞으로 6시간 안에 비나 눈이 올 수 있어요.</string>

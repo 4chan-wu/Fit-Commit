@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/profileScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -24,7 +25,7 @@
                 android:layout_width="80dp" android:layout_height="80dp"
                 android:background="@drawable/bg_profile_avatar" android:clipToOutline="true"
                 android:importantForAccessibility="no" android:padding="17dp"
-                android:src="@drawable/ic_tab_user" android:tint="@color/fit_primary_dark"
+                android:src="@drawable/ic_tab_user" tools:ignore="UseAppTint" android:tint="@color/fit_primary_dark"
                 android:scaleType="centerCrop" />
 
             <TextView android:id="@+id/profileDisplayName"

@@ -17,6 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6417C98F2FA1C2C600AA1B74"
                BuildableName = "MyCloset.app"
+               BlueprintName = "MyCloset"
                ReferencedContainer = "container:MyCloset.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -68,6 +69,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6417C98F2FA1C2C600AA1B74"
             BuildableName = "MyCloset.app"
+            BlueprintName = "MyCloset"
             ReferencedContainer = "container:MyCloset.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -91,6 +93,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6417C98F2FA1C2C600AA1B74"
             BuildableName = "MyCloset.app"
+            BlueprintName = "MyCloset"
             ReferencedContainer = "container:MyCloset.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
