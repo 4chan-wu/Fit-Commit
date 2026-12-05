@@ -180,6 +180,20 @@ public class TokenManager {
         return hasValue(getRefreshToken());
     }
 
+    boolean saveRefreshedSession(String previousRefreshToken, String accessToken, String refreshToken,
+                                 long expiresAtEpochSeconds, String userId) {
+        synchronized (SESSION_LOCK) {
+            return previousRefreshToken.equals(getRefreshToken()) && userId.equals(getUserId())
+                    && saveSupabaseSession(accessToken, refreshToken, expiresAtEpochSeconds, userId);
+        }
+    }
+
+    void clearIfCurrentSession(String refreshToken) {
+        synchronized (SESSION_LOCK) {
+            if (refreshToken.equals(getRefreshToken())) clear();
+        }
+    }
+
     public boolean isAccessTokenUsable(long minimumValiditySeconds) {
         JSONObject session = readSession();
         if (session == null || !hasValue(session.optString(KEY_ACCESS_TOKEN, null))) return false;

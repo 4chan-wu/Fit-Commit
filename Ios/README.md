@@ -1,8 +1,8 @@
-# Fitcommit iOS
+# Fittree iOS
 
 > 2026-10-14부터 AWS/FastAPI 요청을 사용하지 않으며 Supabase Auth, PostgREST, Storage를 직접 사용함.
 
-Fitcommit iOS는 SwiftUI 기반 앱임. 현재 1차 프로토타입에서는 전신 사진 분석이나 체형 스캔 중심 흐름이 아니라, 사용자가 의류 카테고리를 먼저 선택하고 아이템 단독 사진을 업로드하는 흐름으로 구성됨.
+Fittree iOS는 SwiftUI 기반 앱임. 현재 1차 프로토타입에서는 전신 사진 분석이나 체형 스캔 중심 흐름이 아니라, 사용자가 의류 카테고리를 먼저 선택하고 아이템 단독 사진을 업로드하는 흐름으로 구성됨.
 
 ## 역할
 

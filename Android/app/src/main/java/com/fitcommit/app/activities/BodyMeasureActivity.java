@@ -17,7 +17,6 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.opengl.GLSurfaceView;
 
-import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.camera.core.CameraSelector;
@@ -48,7 +47,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class BodyMeasureActivity extends ComponentActivity implements
+public class BodyMeasureActivity extends ThemedComponentActivity implements
         PoseLandmarkerService.Listener,
         ArDepthMeasurementController.Listener {
     private static final int STABLE_FRAME_TARGET = 8;

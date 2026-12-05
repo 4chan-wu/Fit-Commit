@@ -145,12 +145,12 @@ struct HomeView: View {
     }
 
     private var wordmark: some View {
-        Image("FitcommitWordmark")
+        Image("FittreeWordmark")
             .resizable()
             .scaledToFit()
-            .frame(width: 128)
+            .frame(width: 112)
             .foregroundStyle(colorScheme == .dark ? FitcommitDesign.primarySoft : FitcommitDesign.primaryDark)
-            .accessibilityLabel("Fitcommit")
+            .accessibilityLabel("Fittree")
             .accessibilityAddTraits(.isHeader)
     }
 

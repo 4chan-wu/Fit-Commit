@@ -17,7 +17,7 @@
         <ImageView
             android:layout_width="104dp"
             android:layout_height="104dp"
-            android:contentDescription="@string/ui_058"
+            android:contentDescription="@string/app_name"
             android:src="@mipmap/ic_launcher_round" />
 
         <TextView
@@ -26,7 +26,7 @@
             android:layout_marginTop="22dp"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="@string/ui_058"
+            android:text="@string/app_name"
             android:textColor="@color/fit_text"
             android:textSize="32sp"
             android:textStyle="bold" />

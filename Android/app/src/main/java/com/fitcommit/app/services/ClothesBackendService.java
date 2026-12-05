@@ -24,9 +24,14 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.MediaType;
 import okhttp3.Request;
@@ -34,6 +39,8 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public class ClothesBackendService {
+    private static final Object SESSION_REFRESH = new Object();
+    private static final Pattern FRACTIONAL_SECONDS = Pattern.compile("\\.(\\d+)");
     private final Context context;
     private final TokenManager tokenManager;
 
@@ -416,76 +423,114 @@ public class ClothesBackendService {
     }
 
     public List<ClosetItem> fetchClothes(String wardrobeId) throws Exception {
-        requireAuthenticatedUserId();
-        String url = ApiClient.BASE_URL + "/clothes?select=*&deleted_at=is.null&order=created_at.desc";
+        String userId = requireAuthenticatedUserId();
+        String url = ApiClient.BASE_URL + "/clothes?select=*&deleted_at=is.null&order=created_at.desc,id.desc"
+                + "&user_id=eq." + urlEncode(userId);
         if (wardrobeId != null && !wardrobeId.trim().isEmpty()) {
             url += "&wardrobe_id=eq." + urlEncode(wardrobeId);
         }
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(10_000);
-        connection.setReadTimeout(15_000);
-        connection.setRequestProperty("Accept", "application/json");
-        applyAuthHeaders(connection);
 
-        int statusCode = connection.getResponseCode();
-        String body = readResponse(connection, statusCode);
-        if (statusCode < 200 || statusCode >= 300) {
-            throw new IllegalStateException("Supabase clothes fetch failed: " + statusCode + " " + body);
-        }
-
-        JSONArray rows = new JSONArray(body);
-        List<ClosetItem> items = new ArrayList<>();
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject row = rows.getJSONObject(i);
-            String category = row.optString("main_category", "top");
-            String subcategory = row.optString("subcategory", "");
-            String color = row.optString("main_color", "#CCCCCC");
-            String season = seasonLabel(row.optJSONArray("season"));
-            String styleTags = joinTags(row.optJSONArray("style_tags"));
-            String originalStoragePath = row.optString("image_path", "");
-            String cutoutStoragePath = row.optString("background_removed_image_path", "");
-            String localImagePath = row.optString("local_image_path", "");
-            if (localImagePath.isEmpty() || !new File(localImagePath).exists()) {
-                localImagePath = cutoutStoragePath.isEmpty() ? "" : downloadStorageImage(cutoutStoragePath);
-                if (localImagePath.isEmpty()) {
-                    localImagePath = downloadStorageImage(originalStoragePath);
+        final int pageSize = 100;
+        ArrayList<ClosetItem> items = new ArrayList<>();
+        for (int offset = 0; ; ) {
+            HttpURLConnection connection = (HttpURLConnection) new URL(url + "&limit=" + pageSize
+                    + "&offset=" + offset).openConnection();
+            JSONArray rows;
+            try {
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10_000);
+                connection.setReadTimeout(15_000);
+                connection.setRequestProperty("Accept", "application/json");
+                applyAuthHeaders(connection);
+                checkImageAccount(userId);
+                int statusCode = connection.getResponseCode();
+                String body = readResponse(connection, statusCode);
+                checkImageAccount(userId);
+                if (statusCode < 200 || statusCode >= 300) {
+                    throw new java.io.IOException("Supabase clothes fetch failed: " + statusCode);
                 }
+                rows = new JSONArray(body);
+            } finally {
+                connection.disconnect();
             }
-            String status = row.optString("analysis_status", "completed");
-            String syncStatus = row.optString("sync_status", "synced");
-            String wardrobeIdValue = row.optString("wardrobe_id", "");
-            boolean needsAnalysis = row.optBoolean("needs_analysis", !"completed".equals(status));
-            String fallbackName = subcategory.isEmpty() ? category : subcategory;
-            String name = row.optString("display_name", fallbackName);
-            if (name.trim().isEmpty()) name = fallbackName;
-            String note = "source=backend; status=" + status + "; subcategory=" + subcategory
-                    + "; style_tags=" + styleTags;
-            if ("pending".equals(status)) {
-                season = "분석 대기";
-            } else if ("failed".equals(status)) {
-                season = "분석 실패";
-                note = note + "; retry_available=true";
+            if (rows.length() == 0) return items;
+            for (int index = 0; index < rows.length(); index++) {
+                items.add(readClothingRow(rows.getJSONObject(index), userId));
             }
-            items.add(new ClosetItem(
-                    "",
-                    String.valueOf(row.opt("id")),
-                    wardrobeIdValue,
-                    name,
-                    category,
-                    color,
-                    season,
-                    note,
-                    localImagePath,
-                    status,
-                    row.optString("analysis_error", ""),
-                    needsAnalysis,
-                    syncStatus,
-                    "",
-                    System.currentTimeMillis()
-            ));
+            offset += rows.length();
         }
-        return items;
+    }
+
+    private void checkImageAccount(String userId) throws java.io.IOException {
+        if (!userId.equals(tokenManager.getUserId())) throw new java.io.IOException("Account changed");
+    }
+
+    private ClosetItem readClothingRow(JSONObject row, String userId) {
+        String id = row.optString("id");
+        String category = row.optString("main_category", "top");
+        String subcategory = row.optString("subcategory", "");
+        String season = seasonLabel(row.optJSONArray("season"));
+        String styleTags = joinTags(row.optJSONArray("style_tags"));
+        String localPath = row.optString("local_image_path", "");
+        String status = row.optString("analysis_status", "completed");
+        String fallbackName = subcategory.isEmpty() ? category : subcategory;
+        String name = row.optString("display_name", fallbackName);
+        if (name.trim().isEmpty()) name = fallbackName;
+        String note = "source=backend; status=" + status + "; subcategory=" + subcategory
+                + "; style_tags=" + styleTags;
+        if ("pending".equals(status)) {
+            season = "분석 대기";
+        } else if ("failed".equals(status)) {
+            season = "분석 실패";
+            note += "; retry_available=true";
+        }
+        return new ClosetItem(
+                id.isEmpty() ? "" : "remote:" + id,
+                id,
+                row.optString("wardrobe_id", ""),
+                name,
+                category,
+                row.optString("main_color", "#CCCCCC"),
+                season,
+                note,
+                isAccountImage(localPath, userId) ? localPath : "",
+                status,
+                row.optString("analysis_error", ""),
+                row.optBoolean("needs_analysis", !"completed".equals(status)),
+                row.optString("sync_status", "synced"),
+                "",
+                parseCreatedAt(row.optString("created_at")),
+                row.optString("image_path"),
+                row.optString("background_removed_image_path")
+        );
+    }
+
+    static long parseCreatedAt(String value) {
+        String timestamp = value.trim().replaceFirst("([+-]\\d{2})$", "$1:00");
+        Matcher fraction = FRACTIONAL_SECONDS.matcher(timestamp);
+        String pattern = "yyyy-MM-dd'T'HH:mm:ssXXX";
+        if (fraction.find()) {
+            String milliseconds = (fraction.group(1) + "000").substring(0, 3);
+            timestamp = timestamp.substring(0, fraction.start(1)) + milliseconds + timestamp.substring(fraction.end());
+            pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX";
+        }
+        SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+        format.setLenient(false);
+        ParsePosition position = new ParsePosition(0);
+        Date date = format.parse(timestamp, position);
+        return date != null && position.getIndex() == timestamp.length() ? date.getTime() : 1L;
+    }
+
+    private boolean isAccountImage(String path, String userId) {
+        if (path.isEmpty()) return false;
+        try {
+            File image = new File(path).getCanonicalFile();
+            for (String folder : new String[]{"closet_originals", "closet_remote_cache"}) {
+                File directory = ClothingStorage.accountImageDirectory(context, folder, userId).getCanonicalFile();
+                if (directory.equals(image.getParentFile()) && image.isFile()) return true;
+            }
+        } catch (java.io.IOException ignored) { }
+        return false;
     }
 
     public JSONArray fetchWardrobes() throws Exception {
@@ -752,23 +797,31 @@ public class ClothesBackendService {
     }
 
     private void applyAuthHeaders(HttpURLConnection connection) throws Exception {
-        if (tokenManager.hasSupabaseSession()) {
-            refreshSessionIfNeeded();
-            connection.setRequestProperty("Authorization", "Bearer " + tokenManager.getAccessToken());
+        synchronized (SESSION_REFRESH) {
+            if (tokenManager.hasSupabaseSession()) {
+                refreshExpiredSession();
+                connection.setRequestProperty("Authorization", "Bearer " + tokenManager.getAccessToken());
+            }
         }
         connection.setRequestProperty("apikey", ApiClient.SUPABASE_ANON_KEY);
     }
 
     private void refreshSessionIfNeeded() throws Exception {
+        synchronized (SESSION_REFRESH) {
+            refreshExpiredSession();
+        }
+    }
+
+    private void refreshExpiredSession() throws Exception {
         long expiresAt = tokenManager.getExpiresAtEpochSeconds();
         long now = System.currentTimeMillis() / 1000L;
         if (expiresAt == 0L || expiresAt > now + 60L) {
             return;
         }
 
+        String userId = requireAuthenticatedUserId();
         String refreshToken = tokenManager.getRefreshToken();
         if (refreshToken == null || refreshToken.trim().isEmpty()) {
-            tokenManager.clear();
             throw new IllegalStateException("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
         }
 
@@ -781,29 +834,30 @@ public class ClothesBackendService {
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("apikey", ApiClient.SUPABASE_ANON_KEY);
 
-        JSONObject payload = new JSONObject();
-        payload.put("refresh_token", refreshToken);
-        try (OutputStream output = connection.getOutputStream()) {
-            output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
-        }
+        try {
+            JSONObject payload = new JSONObject().put("refresh_token", refreshToken);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
 
-        int statusCode = connection.getResponseCode();
-        String body = readResponse(connection, statusCode);
-        if (statusCode < 200 || statusCode >= 300) {
-            tokenManager.clear();
-            throw new IllegalStateException("로그인 세션을 갱신할 수 없습니다. 다시 로그인해주세요.");
-        }
+            int statusCode = connection.getResponseCode();
+            String body = readResponse(connection, statusCode);
+            if (statusCode < 200 || statusCode >= 300) {
+                if (statusCode == 400 || statusCode == 401) tokenManager.clearIfCurrentSession(refreshToken);
+                throw new IllegalStateException("로그인 세션을 갱신할 수 없습니다. 다시 로그인해주세요.");
+            }
 
-        JSONObject session = new JSONObject(body);
-        if (!tokenManager.saveSupabaseSession(
-                session.getString("access_token"),
-                session.getString("refresh_token"),
-                session.optLong("expires_at", now + 3600L),
-                session.optJSONObject("user") == null
-                        ? tokenManager.getUserId()
-                        : session.optJSONObject("user").optString("id", tokenManager.getUserId())
-        )) {
-            throw new IllegalStateException(context.getString(R.string.auth_error_secure_storage));
+            JSONObject session = new JSONObject(body);
+            JSONObject user = session.optJSONObject("user");
+            if (user != null && !userId.equalsIgnoreCase(user.optString("id", userId))) {
+                throw new java.io.IOException("Account changed");
+            }
+            if (!tokenManager.saveRefreshedSession(refreshToken, session.getString("access_token"),
+                    session.getString("refresh_token"), session.optLong("expires_at", now + 3600L), userId)) {
+                throw new IllegalStateException(context.getString(R.string.auth_error_secure_storage));
+            }
+        } finally {
+            connection.disconnect();
         }
     }
 
@@ -885,13 +939,22 @@ public class ClothesBackendService {
         }
     }
 
+    public String resolvePhoto(String localPath, String cutoutStoragePath, String originalStoragePath) {
+        if (localPath != null && !localPath.isEmpty() && new File(localPath).isFile()) return localPath;
+        String cutout = downloadStorageImage(cutoutStoragePath);
+        return cutout.isEmpty() ? downloadStorageImage(originalStoragePath) : cutout;
+    }
+
     private String downloadStorageImage(String storagePath) {
         if (storagePath == null || storagePath.trim().isEmpty() || storagePath.startsWith("local://")) {
             return "";
         }
         try {
             String userId = requireAuthenticatedUserId();
-            if (!storagePath.startsWith(userId + "/")) return "";
+            if (!storagePath.startsWith(userId + "/") || storagePath.contains("\\")) return "";
+            for (String segment : storagePath.split("/")) {
+                if (segment.equals(".") || segment.equals("..")) return "";
+            }
             File directory = ClothingStorage.accountImageDirectory(context, "closet_remote_cache", userId);
             if (directory == null || (!directory.exists() && !directory.mkdirs())) return "";
             String normalizedPath = storagePath.toLowerCase(Locale.ROOT);
@@ -903,28 +966,34 @@ public class ClothesBackendService {
                     ApiClient.STORAGE_URL + "/object/authenticated/" + ApiClient.SUPABASE_CLOTHING_BUCKET
                             + "/" + encodeStoragePath(storagePath)
             ).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(10_000);
-            connection.setReadTimeout(20_000);
-            applyAuthHeaders(connection);
-            int statusCode = connection.getResponseCode();
-            if (statusCode < 200 || statusCode >= 300) {
-                readResponse(connection, statusCode);
-                return "";
-            }
-            if (!userId.equals(tokenManager.getUserId())) return "";
-            File temporary = File.createTempFile("closet-image-", extension, directory);
             try {
-                try (InputStream input = new BufferedInputStream(connection.getInputStream());
-                     FileOutputStream output = new FileOutputStream(temporary)) {
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(10_000);
+                connection.setReadTimeout(20_000);
+                applyAuthHeaders(connection);
+                checkImageAccount(userId);
+                int statusCode = connection.getResponseCode();
+                if (statusCode < 200 || statusCode >= 300) return "";
+                checkImageAccount(userId);
+                File temporary = File.createTempFile("closet-image-", extension, directory);
+                try {
+                    try (InputStream input = new BufferedInputStream(connection.getInputStream());
+                         FileOutputStream output = new FileOutputStream(temporary)) {
+                        byte[] buffer = new byte[8192];
+                        int bytesRead, totalBytes = 0;
+                        while ((bytesRead = input.read(buffer)) != -1) {
+                            totalBytes += bytesRead;
+                            if (totalBytes > 12 * 1024 * 1024) return "";
+                            output.write(buffer, 0, bytesRead);
+                        }
+                    }
+                    checkImageAccount(userId);
+                    if (!isDecodableImage(temporary)) return "";
+                    return temporary.renameTo(cached) || isDecodableImage(cached) ? cached.getAbsolutePath() : "";
+                } finally {
+                    if (temporary.exists()) temporary.delete();
                 }
-                if (!userId.equals(tokenManager.getUserId()) || !isDecodableImage(temporary)) return "";
-                return temporary.renameTo(cached) || isDecodableImage(cached) ? cached.getAbsolutePath() : "";
             } finally {
-                if (temporary.exists()) temporary.delete();
                 connection.disconnect();
             }
         } catch (Exception error) {

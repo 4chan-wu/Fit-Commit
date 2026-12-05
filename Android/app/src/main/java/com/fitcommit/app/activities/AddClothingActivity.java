@@ -10,14 +10,13 @@ import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 
-import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.fitcommit.app.R;
 import com.fitcommit.app.services.BackgroundRemover;
 
-public class AddClothingActivity extends ComponentActivity {
+public class AddClothingActivity extends ThemedComponentActivity {
     public static final String EXTRA_WARDROBE_ID = "wardrobeId";
     /** 홈의 '새 옷 등록'에서 들어올 때 true: 종류 선택·촬영 방식 선택 없이 바로 카메라를 엽니다. */
     public static final String EXTRA_START_WITH_CAMERA = "startWithCamera";

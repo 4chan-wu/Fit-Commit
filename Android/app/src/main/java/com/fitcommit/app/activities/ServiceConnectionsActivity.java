@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
-import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.graphics.Insets;
@@ -22,7 +21,7 @@ import com.fitcommit.app.R;
 import com.fitcommit.app.services.ClothingStorage;
 import com.fitcommit.app.services.TokenManager;
 
-public final class ServiceConnectionsActivity extends ComponentActivity {
+public final class ServiceConnectionsActivity extends ThemedComponentActivity {
     private String account;
     private View weatherRow, calendarRow;
     private boolean askedWeather, askedCalendar;

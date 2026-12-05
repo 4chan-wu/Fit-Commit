@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fitcommit</string>
-    <string name="privacy_policy_body">시행일: 2026년 10월 14일\n\nFitcommit은 디지털 옷장 서비스를 제공하기 위해 이메일 주소, 이름, 휴대전화 번호, 사용자가 등록한 의류 정보와 사진을 처리합니다. 이메일과 계정 정보는 로그인 및 계정 관리에, 의류 정보와 사진은 옷장 저장 및 표시 기능에 사용됩니다.\n\n데이터는 Supabase의 인증, 데이터베이스 및 스토리지에 저장되며 서비스 제공 목적 외에는 판매하지 않습니다. 법령상 보존 의무가 없는 한 계정 삭제 시 계정에 연결된 데이터와 업로드한 사진을 삭제합니다.\n\n사용자는 마이 화면의 ‘계정 삭제’를 통해 계정과 연결 데이터를 직접 삭제할 수 있습니다. 로그아웃하면 기기에 저장된 인증 정보가 삭제됩니다.\n\n서비스 문의 및 개인정보 관련 문의: https://github.com/4chan-wu/Fit-Commit/issues\n\n본 방침이 변경되는 경우 앱 업데이트 또는 공개된 개인정보처리방침 페이지를 통해 안내합니다.</string>
+    <string name="app_name">Fittree</string>
+    <string name="privacy_policy_body">시행일 2026.10.14\n\n수집 및 이용하는 정보\n\n핏트리은 회원 인증과 디지털 옷장 제공에 필요한 정보만 처리합니다.\n\n계정 정보는 이메일 주소, 이름, 휴대전화 번호 및 사용자 식별자를 포함합니다. 옷장 정보는 사용자가 등록한 의류 정보와 사진을 포함합니다.\n\n홈에서 위치 권한을 허용하면 현재 위치를 조회합니다. 지역 이름을 표시할 때는 운영체제의 주소 변환 기능을 사용합니다.\n\n이용 목적\n\n계정 생성·로그인·관리, 사용자별 옷장 저장·조회, 고객 문의 대응 및 서비스 안정성 확보에 이용합니다. 개인정보를 광고 목적으로 판매하지 않습니다.\n\n처리 및 보관\n\n계정과 사용자 콘텐츠는 Supabase의 인증, 데이터베이스 및 비공개 스토리지에 저장됩니다. 법령상 보존 의무가 없는 한 계정 삭제 시 연결된 데이터와 업로드한 사진을 함께 삭제합니다.\n\n신체 비율 측정 기록을 저장하면 키, 어깨·골반 너비, 팔·다리 길이와 측정 시각, 체형, 측정 방식이 계정에 연결되어 Supabase에 저장됩니다. 프로필 사진은 기기에만 저장됩니다. 기록은 스캔 히스토리에서 삭제할 수 있습니다.\n\n홈 날씨 조회에 사용한 좌표는 반올림해 서버와 Apple Weather에 전달하며 계정 데이터베이스에 저장하지 않습니다. 마이페이지의 서비스 연동에서 날씨 조회를 끄거나 기기 설정에서 위치 권한을 변경할 수 있습니다.\n\n홈에서 캘린더를 연결하면 기기에 동기화된 오늘 일정의 제목과 시간을 보여줍니다. 사용자가 요청한 일정 추가·편집·삭제는 기기 캘린더에 반영되며, 캘린더 동기화 설정에 따라 해당 서비스와 동기화될 수 있습니다. 핏트리 서버에는 일정 내용을 전송하거나 별도로 저장하지 않습니다. 마이페이지의 서비스 연동에서 연결을 해제하거나 기기 설정에서 캘린더 권한을 변경할 수 있습니다.\n\n삭제 및 문의\n\n마이페이지에서 계정 삭제를 선택하면 계정을 직접 삭제할 수 있습니다. 공개 지원 요청에는 비밀번호나 사진 등 민감한 정보를 작성하지 마세요.\n\nhttps://4chan-wu.github.io/Fit-Commit/privacy-policy.html\n\nhttps://4chan-wu.github.io/Fit-Commit/account-deletion.html\n\nhttps://github.com/4chan-wu/Fit-Commit/issues/new</string>
 
     <string name="ui_001">‹ AI</string>
     <string name="ui_002">AI 패트리</string>
@@ -60,7 +60,6 @@
     <string name="ui_055">메모</string>
     <string name="ui_056">카테고리: 상의\n색상: 자동 분석 예정\n스타일: AI 분석 예정</string>
     <string name="ui_057">저장</string>
-    <string name="ui_058">Fitcommit</string>
     <string name="ui_059">당신의 옷장,\n더 똑똑하게.</string>
     <string name="ui_060">내 옷을 간편하게 기록하고\n언제든 옷장을 확인해보세요.</string>
     <string name="ui_061">간편하게 시작하기</string>
@@ -307,7 +306,7 @@
     <string name="email_verification_failed">이메일 인증에 실패했습니다. %1$s</string>
     <string name="auth_details_missing">인증 정보를 확인할 수 없습니다. 인증 메일을 다시 요청해주세요.</string>
     <string name="email_verified">이메일 인증이 완료되었습니다.</string>
-    <string name="welcome">Fitcommit에 오신 것을 환영합니다.</string>
+    <string name="welcome">핏트리에 오신 것을 환영합니다.</string>
     <string name="analysis_planned">자동 분석 예정</string>
     <string name="ai_analysis_planned">AI 분석 예정</string>
     <string name="registered">등록됨</string>
@@ -457,4 +456,57 @@
     <string name="service_connection_allow">권한 허용</string>
     <string name="service_connection_settings">기기 설정 열기</string>
     <string name="weather_connection_off">날씨 연동이 꺼져 있어요. 마이페이지의 서비스 연동에서 다시 연결할 수 있어요.</string>
+    <string name="profile_missing_nickname">닉네임을 설정해주세요</string>
+    <string name="profile_set_up">내 정보 설정하기</string>
+    <string name="profile_edit">프로필 정보 수정하기</string>
+    <string name="profile_activity">내 활동</string>
+    <string name="profile_measure">내 비율 측정</string>
+    <string name="profile_history">스캔 히스토리</string>
+    <string name="profile_app_settings">앱 설정</string>
+    <string name="profile_theme">화면 모드</string>
+    <string name="profile_theme_value">화면 모드  ·  %1$s</string>
+    <string name="profile_theme_system">시스템(자동)</string>
+    <string name="profile_theme_light">라이트</string>
+    <string name="profile_theme_dark">다크</string>
+    <string name="profile_biometric">측정 기록 접근 시 생체 인증</string>
+    <string name="profile_biometric_title">측정 기록을 열려면 인증해 주세요</string>
+    <string name="profile_biometric_unavailable">기기 설정에서 지원되는 생체 인증을 등록해 주세요.</string>
+    <string name="profile_other">기타</string>
+    <string name="profile_auto_login">자동 로그인</string>
+    <string name="profile_app_version">앱 버전 정보</string>
+    <string name="profile_info">내 정보</string>
+    <string name="profile_name">실명</string>
+    <string name="profile_nickname">닉네임</string>
+    <string name="profile_height">키(cm)</string>
+    <string name="profile_weight">몸무게(kg)</string>
+    <string name="profile_style">선호 스타일</string>
+    <string name="profile_choose_photo">프로필 사진 설정</string>
+    <string name="profile_photo_failed">사진을 열 수 없어요.</string>
+    <string name="profile_positive_number">0보다 큰 숫자를 입력해 주세요.</string>
+    <string name="profile_save">저장</string>
+    <string name="profile_save_failed">프로필을 저장하지 못했어요.</string>
+    <string name="profile_measurement_detail">상세 리포트</string>
+    <string name="profile_measurement_delete">이 측정 기록을 삭제할까요?</string>
+    <string name="profile_measurement_delete_failed">측정 기록을 삭제하지 못했어요.</string>
+    <string name="profile_trends">신체 변화 추이</string>
+    <string name="profile_retry">다시 시도</string>
+    <string name="profile_previous_measurements">이전 측정 기록</string>
+    <string name="profile_metric_height">키</string>
+    <string name="profile_metric_shoulder">어깨</string>
+    <string name="profile_metric_hip">골반</string>
+    <string name="profile_language">언어</string>
+    <string name="profile_touch_fingerprint">등록한 손가락을 지문 센서에 대 주세요.</string>
+    <string name="closet_add_item">옷 추가</string>
+    <string name="closet_inline_search">옷 이름, 종류, 색상 검색</string>
+    <string name="closet_clear_search">검색어 지우기</string>
+    <string name="closet_all_wardrobes">모든 옷장</string>
+    <string name="closet_manage_wardrobes">옷장 관리</string>
+    <string name="closet_wardrobe_button">%1$s  ▾</string>
+    <string name="closet_season_selection">계절 필터 · %1$s</string>
+    <string name="closet_empty_heading">옷장이 비어 있어요</string>
+    <string name="closet_empty_instruction">사진을 찍거나 앨범에서 골라 첫 옷을 추가해 보세요.</string>
+    <string name="closet_no_results_heading">조건에 맞는 옷이 없어요</string>
+    <string name="closet_no_results_instruction">검색어나 필터를 바꿔 다시 찾아보세요.</string>
+    <string name="closet_clear_filters">검색·필터 초기화</string>
+    <string name="closet_loading_items">옷 불러오는 중…</string>
 </resources>

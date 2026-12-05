@@ -19,10 +19,11 @@ import com.fitcommit.app.services.AuthService;
 import com.fitcommit.app.services.TokenManager;
 import com.fitcommit.app.services.dto.LoginResponse;
 import com.fitcommit.app.services.dto.SignUpResponse;
+import com.fitcommit.app.utils.ProfileSettings;
 import com.fitcommit.app.utils.UiUtils;
 import com.fitcommit.app.utils.ValidationUtils;
 
-public class LoginActivity extends Activity {
+public class LoginActivity extends ThemedActivity {
     private static final long SESSION_SAFETY_WINDOW_SECONDS = 60L;
 
     private AuthService authService;
@@ -51,7 +52,8 @@ public class LoginActivity extends Activity {
         setupActions();
         updateMode();
         if (!handleAuthCallback(getIntent())) {
-            restoreSavedSession();
+            if (ProfileSettings.autoLogin(this)) restoreSavedSession();
+            else new TokenManager(this).clear();
         }
     }
 
@@ -326,6 +328,7 @@ public class LoginActivity extends Activity {
     }
 
     private void openMain(boolean showWelcome) {
+        ProfileSettings.markSignedIn();
         if (showWelcome) UiUtils.toast(this, getString(R.string.welcome));
         Intent intent = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

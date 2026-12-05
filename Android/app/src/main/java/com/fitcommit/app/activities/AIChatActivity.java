@@ -1,6 +1,5 @@
 package com.fitcommit.app.activities;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
@@ -20,7 +19,7 @@ import java.util.List;
  * iOS AIChatView에 대응하는 패트리 채팅 화면입니다.
  * 첨부/전송 UI를 유지하되 실제 파일 업로드는 추후 API 연결 지점으로 남겨둡니다.
  */
-public class AIChatActivity extends Activity {
+public class AIChatActivity extends ThemedActivity {
     private final List<ChatMessage> messages = new ArrayList<>();
     private final ChatService chatService = new ChatService();
     private ChatMessageAdapter adapter;

@@ -24,6 +24,7 @@ struct BackendClothesPayload: Encodable {
     let needsAnalysis: Bool?
     let syncStatus: String?
     let memo: String?
+    var displayName: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case userID = "user_id"
@@ -48,6 +49,7 @@ struct BackendClothesPayload: Encodable {
         case needsAnalysis = "needs_analysis"
         case syncStatus = "sync_status"
         case memo
+        case displayName = "display_name"
     }
 }
 
@@ -73,6 +75,7 @@ struct BackendClothesUpdatePayload: Encodable {
     let needsAnalysis: Bool?
     let syncStatus: String?
     let memo: String?
+    var displayName: String? = nil
 
     private enum CodingKeys: String, CodingKey {
         case wardrobeID = "wardrobe_id"
@@ -96,6 +99,7 @@ struct BackendClothesUpdatePayload: Encodable {
         case needsAnalysis = "needs_analysis"
         case syncStatus = "sync_status"
         case memo
+        case displayName = "display_name"
     }
 }
 
@@ -463,6 +467,7 @@ private extension Data {
 struct BackendClothesRow: Decodable {
     let id: String?
     let wardrobeID: String?
+    let displayName: String?
     let mainCategory: String
     let subcategory: String?
     let mainColor: String?
@@ -488,6 +493,7 @@ struct BackendClothesRow: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id
         case wardrobeID = "wardrobe_id"
+        case displayName = "display_name"
         case mainCategory = "main_category"
         case subcategory
         case mainColor = "main_color"
@@ -528,6 +534,7 @@ struct BackendClothesRow: Decodable {
             wardrobeID = nil
         }
         mainCategory = try container.decode(String.self, forKey: .mainCategory)
+        displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
         subcategory = try container.decodeIfPresent(String.self, forKey: .subcategory)
         mainColor = try container.decodeIfPresent(String.self, forKey: .mainColor)
         season = try container.decodeIfPresent([String].self, forKey: .season)
@@ -552,10 +559,13 @@ struct BackendClothesRow: Decodable {
 
     var closetItem: ClosetItem {
         let status = analysisStatus ?? "completed"
-        let displayName = subcategory?.isEmpty == false ? subcategory! : mainCategory
+        let name = [displayName, subcategory, mainCategory].compactMap {
+            $0?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }.first { !$0.isEmpty } ?? mainCategory
         let displaySeason = status == "completed" ? seasonLabel(from: season ?? []) : analysisStatusLabel(status)
         return ClosetItem(
-            name: displayName,
+            id: id.flatMap(UUID.init(uuidString:)) ?? UUID(),
+            name: name,
             category: mainCategory,
             wardrobeID: wardrobeID,
             subcategory: subcategory ?? "",
@@ -570,7 +580,7 @@ struct BackendClothesRow: Decodable {
             backgroundRemovalStatus: backgroundRemovalStatus ?? "not_requested",
             backgroundRemovalError: backgroundRemovalError,
             imageData: Data(),
-            timestamp: parseDate(createdAt) ?? Date(),
+            timestamp: parseDate(createdAt) ?? Date(timeIntervalSince1970: 0),
             remoteID: id,
             syncStatus: syncStatus ?? "synced",
             syncError: nil,
@@ -607,7 +617,8 @@ struct BackendClothesRow: Decodable {
 
     private func parseDate(_ value: String?) -> Date? {
         guard let value else { return nil }
-        return ISO8601DateFormatter().date(from: value)
+        return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
+            ?? (try? Date.ISO8601FormatStyle().parse(value))
     }
 }
 

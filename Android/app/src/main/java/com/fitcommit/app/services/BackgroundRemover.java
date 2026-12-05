@@ -171,6 +171,10 @@ public final class BackgroundRemover {
             return bitmap;
         }
 
+        return orientBitmap(bitmap, orientation);
+    }
+
+    public static Bitmap orientBitmap(Bitmap bitmap, int orientation) {
         Matrix matrix = new Matrix();
         switch (orientation) {
             case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:

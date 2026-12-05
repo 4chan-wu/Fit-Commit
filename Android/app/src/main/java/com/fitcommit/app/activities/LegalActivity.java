@@ -1,6 +1,5 @@
 package com.fitcommit.app.activities;
 
-import android.app.Activity;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.method.LinkMovementMethod;
@@ -12,7 +11,7 @@ import android.widget.TextView;
 
 import com.fitcommit.app.R;
 
-public class LegalActivity extends Activity {
+public class LegalActivity extends ThemedActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

@@ -21,7 +21,7 @@ import com.fitcommit.app.utils.UiUtils;
  * 처음 실행했을 때 한 번만 보여주는 앱 소개 화면입니다.
  * 버튼 또는 좌우 스와이프로 넘길 수 있고, 건너뛰어도 다시 표시되지 않습니다.
  */
-public class OnboardingActivity extends Activity {
+public class OnboardingActivity extends ThemedActivity {
     private static final String PREFS_NAME = "fitcommit_onboarding";
     private static final String KEY_COMPLETED = "completed";
     private static final int SWIPE_MIN_VELOCITY = 500;

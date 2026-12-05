@@ -11,22 +11,20 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.AsyncListDiffer;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fitcommit.app.R;
 import com.fitcommit.app.models.ClosetItem;
-import com.fitcommit.app.services.BackgroundRemover;
 import com.fitcommit.app.utils.UiUtils;
 
-import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
 /**
- * 실제 의류 사진을 중심으로 보여주는 2열 옷장 어댑터입니다.
+ * Fits real garment photos to adaptive closet cards.
  */
 public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.ClothingViewHolder> {
     public interface OnItemActionListener {
@@ -35,51 +33,43 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
     }
 
     private final Context context;
+    private final ClosetThumbnailLoader thumbnails;
     private final OnItemActionListener actionListener;
-    private final List<ClosetItem> items = new ArrayList<>();
+    private final AsyncListDiffer<ClosetItem> items = new AsyncListDiffer<>(this, new DiffUtil.ItemCallback<>() {
+        @Override
+        public boolean areItemsTheSame(@NonNull ClosetItem oldItem, @NonNull ClosetItem newItem) {
+            return oldItem.remoteId.isEmpty() || newItem.remoteId.isEmpty()
+                    ? oldItem.localId.equals(newItem.localId)
+                    : oldItem.remoteId.equals(newItem.remoteId);
+        }
+
+        @Override
+        public boolean areContentsTheSame(@NonNull ClosetItem oldItem, @NonNull ClosetItem newItem) {
+            return Objects.equals(oldItem.name, newItem.name)
+                    && Objects.equals(oldItem.category, newItem.category)
+                    && Objects.equals(oldItem.color, newItem.color)
+                    && Objects.equals(oldItem.season, newItem.season)
+                    && Objects.equals(oldItem.wardrobeId, newItem.wardrobeId)
+                    && Objects.equals(oldItem.note, newItem.note)
+                    && Objects.equals(oldItem.localId, newItem.localId)
+                    && Objects.equals(oldItem.remoteId, newItem.remoteId)
+                    && Objects.equals(oldItem.imagePath, newItem.imagePath)
+                    && Objects.equals(oldItem.originalImageStoragePath, newItem.originalImageStoragePath)
+                    && Objects.equals(oldItem.cutoutImageStoragePath, newItem.cutoutImageStoragePath)
+                    && Objects.equals(oldItem.analysisStatus, newItem.analysisStatus)
+                    && Objects.equals(oldItem.syncStatus, newItem.syncStatus)
+                    && oldItem.createdAt == newItem.createdAt;
+        }
+    });
 
     public ClosetCardAdapter(Context context, OnItemActionListener actionListener) {
         this.context = context;
         this.actionListener = actionListener;
+        this.thumbnails = new ClosetThumbnailLoader(context);
     }
 
-    public void submitList(List<ClosetItem> newItems) {
-        List<ClosetItem> oldItems = new ArrayList<>(items);
-        DiffUtil.DiffResult changes = DiffUtil.calculateDiff(new DiffUtil.Callback() {
-            @Override
-            public int getOldListSize() {
-                return oldItems.size();
-            }
-
-            @Override
-            public int getNewListSize() {
-                return newItems.size();
-            }
-
-            @Override
-            public boolean areItemsTheSame(int oldPosition, int newPosition) {
-                return Objects.equals(
-                        oldItems.get(oldPosition).localId,
-                        newItems.get(newPosition).localId
-                );
-            }
-
-            @Override
-            public boolean areContentsTheSame(int oldPosition, int newPosition) {
-                ClosetItem oldItem = oldItems.get(oldPosition);
-                ClosetItem newItem = newItems.get(newPosition);
-                return Objects.equals(oldItem.name, newItem.name)
-                        && Objects.equals(oldItem.category, newItem.category)
-                        && Objects.equals(oldItem.color, newItem.color)
-                        && Objects.equals(oldItem.season, newItem.season)
-                        && Objects.equals(oldItem.imagePath, newItem.imagePath)
-                        && Objects.equals(oldItem.analysisStatus, newItem.analysisStatus)
-                        && Objects.equals(oldItem.syncStatus, newItem.syncStatus);
-            }
-        });
-        items.clear();
-        items.addAll(newItems);
-        changes.dispatchUpdatesTo(this);
+    public void submitList(List<ClosetItem> newItems, Runnable afterCommit) {
+        items.submitList(newItems, afterCommit);
     }
 
     @NonNull
@@ -92,45 +82,18 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
 
     @Override
     public void onBindViewHolder(@NonNull ClothingViewHolder holder, int position) {
-        ClosetItem item = items.get(position);
+        ClosetItem item = items.getCurrentList().get(position);
         holder.name.setText(displayName(item));
-        holder.meta.setText(context.getString(
-                R.string.item_meta,
-                categoryLabel(item.category),
-                seasonLabel(item.season)
-        ));
+        holder.meta.setText(categoryLabel(item.category));
 
         int itemColor = UiUtils.parseColorOrDefault(item.color, Color.LTGRAY);
         GradientDrawable colorDot = new GradientDrawable();
         colorDot.setShape(GradientDrawable.OVAL);
         colorDot.setColor(itemColor);
+        colorDot.setStroke(UiUtils.dp(context, 1), context.getColor(R.color.fit_border));
         holder.color.setBackground(colorDot);
 
-        File imageFile = item.imagePath == null ? null : new File(item.imagePath);
-        if (imageFile != null && imageFile.exists()) {
-            Bitmap bitmap = null;
-            try {
-                bitmap = BackgroundRemover.loadOrientedBitmap(imageFile.getAbsolutePath(), 720);
-            } catch (Exception error) {
-                System.out.println("[ClosetCardAdapter] Image decode failed: " + error.getMessage());
-            }
-            if (bitmap != null) {
-                holder.image.clearColorFilter();
-                holder.image.setPadding(
-                        UiUtils.dp(context, 10),
-                        UiUtils.dp(context, 10),
-                        UiUtils.dp(context, 10),
-                        UiUtils.dp(context, 10)
-                );
-                holder.image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                holder.image.setImageBitmap(bitmap);
-                holder.image.setBackgroundResource(R.drawable.bg_image_tile);
-            } else {
-                bindPlaceholder(holder, itemColor);
-            }
-        } else {
-            bindPlaceholder(holder, itemColor);
-        }
+        bindImage(holder, item, itemColor);
 
         boolean analysisFailed = "failed".equals(item.analysisStatus);
         boolean analysisPending = "pending".equals(item.analysisStatus);
@@ -154,6 +117,29 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
 
     private int withSoftAlpha(int color) {
         return Color.argb(54, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    private void bindImage(ClothingViewHolder holder, ClosetItem item, int color) {
+        holder.cancelThumbnail();
+        bindPlaceholder(holder, color);
+        if ((item.imagePath == null || item.imagePath.isEmpty()) && item.originalImageStoragePath.isEmpty()
+                && item.cutoutImageStoragePath.isEmpty()) return;
+        holder.thumbnail = thumbnails.load(holder.image, item, bitmap -> showThumbnail(holder, bitmap));
+    }
+
+    private void showThumbnail(ClothingViewHolder holder, Bitmap bitmap) {
+        int inset = UiUtils.dp(context, 10);
+        holder.image.clearColorFilter();
+        holder.image.setPadding(inset, inset, inset, inset);
+        holder.image.setImageBitmap(bitmap);
+        holder.image.setBackgroundResource(R.drawable.bg_image_tile);
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ClothingViewHolder holder) {
+        holder.cancelThumbnail();
+        holder.image.setImageDrawable(null);
+        super.onViewRecycled(holder);
     }
 
     private void bindPlaceholder(ClothingViewHolder holder, int itemColor) {
@@ -197,25 +183,9 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
         return category == null || category.trim().isEmpty() ? context.getString(R.string.category_other) : category;
     }
 
-    private String seasonLabel(String season) {
-        String value = season == null ? "" : season.toLowerCase(Locale.ROOT);
-        if (value.isEmpty() || value.contains("all-season")
-                || (value.contains("spring") && value.contains("summer")
-                && value.contains("fall") && value.contains("winter"))) {
-            return context.getString(R.string.season_all_year);
-        }
-        List<String> labels = new ArrayList<>();
-        String[] seasonLabels = context.getResources().getStringArray(R.array.closet_season_filter_labels);
-        if (value.contains("spring") || value.contains("봄")) labels.add(seasonLabels[1]);
-        if (value.contains("summer") || value.contains("여름")) labels.add(seasonLabels[2]);
-        if (value.contains("fall") || value.contains("autumn") || value.contains("가을")) labels.add(seasonLabels[3]);
-        if (value.contains("winter") || value.contains("겨울")) labels.add(seasonLabels[4]);
-        return labels.isEmpty() ? season : android.text.TextUtils.join("·", labels);
-    }
-
     @Override
     public int getItemCount() {
-        return items.size();
+        return items.getCurrentList().size();
     }
 
     static class ClothingViewHolder extends RecyclerView.ViewHolder {
@@ -225,6 +195,7 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
         final TextView meta;
         final TextView moreButton;
         final View color;
+        ClosetThumbnailLoader.Request thumbnail;
 
         ClothingViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -234,6 +205,13 @@ public class ClosetCardAdapter extends RecyclerView.Adapter<ClosetCardAdapter.Cl
             meta = itemView.findViewById(R.id.closetItemMeta);
             moreButton = itemView.findViewById(R.id.closetItemMoreButton);
             color = itemView.findViewById(R.id.closetItemColor);
+        }
+
+        void cancelThumbnail() {
+            if (thumbnail != null) {
+                thumbnail.cancel();
+                thumbnail = null;
+            }
         }
     }
 }

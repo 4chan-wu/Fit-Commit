@@ -62,6 +62,14 @@ public final class BodyMeasurementStorage {
     }
 
     public static void replaceAll(Context context, List<BodyMeasurement> measurements) {
+        replaceAllByKey(context, keyForCurrentUser(context), measurements);
+    }
+
+    public static void replaceAllForAccount(Context context, String userId, List<BodyMeasurement> measurements) {
+        replaceAllByKey(context, "measurements_" + userId, measurements);
+    }
+
+    private static void replaceAllByKey(Context context, String key, List<BodyMeasurement> measurements) {
         JSONArray array = new JSONArray();
         List<BodyMeasurement> sorted = new ArrayList<>(measurements);
         sorted.sort((first, second) -> Long.compare(second.measuredAt, first.measuredAt));
@@ -70,7 +78,7 @@ public final class BodyMeasurementStorage {
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString(keyForCurrentUser(context), array.toString())
+                .putString(key, array.toString())
                 .apply();
     }
 

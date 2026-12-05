@@ -10,7 +10,9 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 public final class ClothingStorage {
@@ -72,7 +74,9 @@ public final class ClothingStorage {
                 item.needsAnalysis,
                 syncStatus,
                 syncError,
-                item.createdAt
+                item.createdAt,
+                item.originalImageStoragePath,
+                item.cutoutImageStoragePath
         ));
     }
 
@@ -99,7 +103,9 @@ public final class ClothingStorage {
                 item.needsAnalysis,
                 item.syncStatus,
                 item.syncError,
-                item.createdAt
+                item.createdAt,
+                item.originalImageStoragePath,
+                item.cutoutImageStoragePath
         ));
     }
 
@@ -126,6 +132,8 @@ public final class ClothingStorage {
     public static void reconcileActiveWithBackend(Context context, List<ClosetItem> backendItems) {
         List<ClosetItem> activeItems = load(context);
         List<ClosetItem> trashedItems = loadFromKey(context, KEY_TRASHED_ITEMS);
+        Set<String> backendIds = new HashSet<>();
+        for (ClosetItem item : backendItems) backendIds.add(item.remoteId);
         boolean changed = false;
         for (int i = activeItems.size() - 1; i >= 0; i--) {
             ClosetItem localItem = activeItems.get(i);
@@ -133,14 +141,7 @@ public final class ClothingStorage {
                     || "sync_failed".equals(localItem.syncStatus)) {
                 continue;
             }
-            boolean existsOnBackend = false;
-            for (ClosetItem backendItem : backendItems) {
-                if (matches(backendItem.remoteId, localItem.remoteId)) {
-                    existsOnBackend = true;
-                    break;
-                }
-            }
-            if (!existsOnBackend) {
+            if (!backendIds.contains(localItem.remoteId)) {
                 if (!contains(trashedItems, localItem.localId, localItem.remoteId)) {
                     trashedItems.add(0, localItem);
                 }
@@ -212,7 +213,9 @@ public final class ClothingStorage {
                         object.optBoolean("needsAnalysis", false),
                         object.optString("syncStatus", "local_only"),
                         object.optString("syncError", ""),
-                        object.optLong("createdAt", System.currentTimeMillis())
+                        object.optLong("createdAt", System.currentTimeMillis()),
+                        object.optString("originalImageStoragePath"),
+                        object.optString("cutoutImageStoragePath")
                 ));
             }
         } catch (Exception ignored) {
@@ -275,6 +278,8 @@ public final class ClothingStorage {
                 object.put("season", item.season);
                 object.put("note", item.note);
                 object.put("imagePath", item.imagePath);
+                object.put("originalImageStoragePath", item.originalImageStoragePath);
+                object.put("cutoutImageStoragePath", item.cutoutImageStoragePath);
                 object.put("analysisStatus", item.analysisStatus);
                 object.put("analysisError", item.analysisError);
                 object.put("needsAnalysis", item.needsAnalysis);

@@ -1,24 +1,31 @@
 package com.fitcommit.app.activities;
 
 import android.Manifest;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.transition.ChangeBounds;
-import android.transition.TransitionManager;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
+import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.core.content.ContextCompat;
@@ -27,13 +34,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.fitcommit.app.BuildConfig;
 import com.fitcommit.app.R;
+import com.fitcommit.app.services.ProfileStorage;
+import com.fitcommit.app.utils.ProfileSettings;
 import com.fitcommit.app.adapters.ClosetCardAdapter;
-import com.fitcommit.app.models.BodyMeasurement;
 import com.fitcommit.app.models.ClosetItem;
 import com.fitcommit.app.models.Wardrobe;
-import com.fitcommit.app.services.BodyMeasurementStorage;
-import com.fitcommit.app.services.BodyMeasurementService;
 import com.fitcommit.app.services.ClothesBackendService;
 import com.fitcommit.app.services.ClothingStorage;
 import com.fitcommit.app.services.TokenManager;
@@ -50,16 +57,23 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
  * iOS MainTabView에 대응하는 메인 화면입니다.
  * 고정형 하단 탭을 유지하고, 선택된 탭의 XML 화면을 contentFrame에 교체합니다.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ThemedActivity {
     private static final int TAB_ANIMATION_DURATION_MS = 180;
+    private static final String[] CLOSET_CATEGORIES = {
+            "all", "top", "bottom", "outer", "shoes", "hat", "bag", "dress", "accessory"
+    };
     private final int[] tabLabelResIds = {
             R.string.ui_075,
             R.string.ui_076,
@@ -80,14 +94,19 @@ public class MainActivity extends Activity {
     private String currentScreen = "";
     private boolean refreshHomeOnResume;
     private String selectedWardrobeId = "";
+    private String selectedWardrobeName = "";
+    private String closetCategory = "all", closetSeason = "all", closetQuery = "", closetSort = "recent";
+    private int closetScrollPosition, closetScrollOffset;
+    private ClosetScreen closetScreen;
     private final List<Wardrobe> availableWardrobes = new ArrayList<>();
     private ClothesBackendService clothesBackendService;
-    private BodyMeasurementService bodyMeasurementService;
+    private int profileScrollY;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (!new TokenManager(this).hasRestorableSession()) {
+        if (!new TokenManager(this).hasRestorableSession()
+                || !ProfileSettings.mayOpenRestoredActivity(this)) {
             startActivity(new Intent(this, LoginActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             finish();
@@ -95,7 +114,6 @@ public class MainActivity extends Activity {
         }
         setContentView(R.layout.activity_main);
         clothesBackendService = new ClothesBackendService(this);
-        bodyMeasurementService = new BodyMeasurementService(this);
 
         contentFrame = findViewById(R.id.contentFrame);
         applySystemBarInsets();
@@ -109,7 +127,41 @@ public class MainActivity extends Activity {
         tabAi.setOnClickListener(v -> showAiLanding());
         tabProfile.setOnClickListener(v -> showProfile());
 
-        showHome();
+        if (savedInstanceState != null && "profile".equals(savedInstanceState.getString("screen"))) {
+            profileScrollY = savedInstanceState.getInt("profileScrollY");
+            showProfile();
+        } else if (savedInstanceState != null && "closet".equals(savedInstanceState.getString("screen"))) {
+            selectedWardrobeId = savedInstanceState.getString("closetWardrobe", "");
+            selectedWardrobeName = savedInstanceState.getString("closetWardrobeName", "");
+            closetCategory = savedInstanceState.getString("closetCategory", "all");
+            closetSeason = savedInstanceState.getString("closetSeason", "all");
+            closetQuery = savedInstanceState.getString("closetQuery", "");
+            closetSort = savedInstanceState.getString("closetSort", "recent");
+            closetScrollPosition = savedInstanceState.getInt("closetScrollPosition");
+            closetScrollOffset = savedInstanceState.getInt("closetScrollOffset");
+            showCloset();
+        } else {
+            showHome();
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("screen", currentScreen);
+        if (closetScreen != null) {
+            int position = closetScreen.layoutManager.findFirstVisibleItemPosition();
+            View row = closetScreen.layoutManager.findViewByPosition(position);
+            state.putInt("closetScrollPosition", position);
+            state.putInt("closetScrollOffset", row == null ? 0 : row.getTop());
+        }
+        state.putString("closetWardrobe", selectedWardrobeId);
+        state.putString("closetWardrobeName", selectedWardrobeName);
+        state.putString("closetCategory", closetCategory);
+        state.putString("closetSeason", closetSeason);
+        state.putString("closetQuery", closetQuery);
+        state.putString("closetSort", closetSort);
+        ScrollView profile = contentFrame == null ? null : contentFrame.findViewById(R.id.profileScroll);
+        if (profile != null) state.putInt("profileScrollY", profile.getScrollY());
     }
 
     private void applySystemBarInsets() {
@@ -150,7 +202,8 @@ public class MainActivity extends Activity {
         } else if ("closet".equals(currentScreen)) {
             showCloset();
         } else if ("profile".equals(currentScreen)) {
-            showProfile();
+            View profile = contentFrame.findViewById(R.id.profileScroll);
+            if (profile != null) renderProfileHeader(profile);
         }
         refreshHomeOnResume = false;
     }
@@ -200,6 +253,7 @@ public class MainActivity extends Activity {
     }
 
     private View inflate(int layoutId) {
+        if (layoutId != R.layout.screen_closet) closetScreen = null;
         contentFrame.removeAllViews();
         View view = LayoutInflater.from(this).inflate(layoutId, contentFrame, false);
         contentFrame.addView(view);
@@ -228,168 +282,322 @@ public class MainActivity extends Activity {
         }
     }
 
-    /**
-     * iOS ClosetView와 동일하게 AR 기능 허브와 로컬/서버 의류 목록을 구성합니다.
-     */
     private void showCloset() {
         currentScreen = "closet";
         setSelectedTab(tabCloset);
-        View view = inflate(R.layout.screen_closet);
+        if (closetScreen == null) closetScreen = new ClosetScreen(inflate(R.layout.screen_closet));
+        closetScreen.load();
+    }
 
-        RecyclerView grid = view.findViewById(R.id.closetGrid);
-        grid.setLayoutManager(new GridLayoutManager(
-                this,
-                getResources().getInteger(R.integer.closet_grid_span_count)
-        ));
-        grid.setHasFixedSize(false);
-        ClosetCardAdapter adapter = new ClosetCardAdapter(this, new ClosetCardAdapter.OnItemActionListener() {
-            @Override
-            public void onOpen(ClosetItem item) {
-                openClothingEditor(item);
-            }
+    private final class ClosetScreen {
+        private final View root, header, emptyState, loading, status;
+        private final TextView count, selector, sort, statusText, emptyTitle, emptyDescription, emptyAction;
+        private final EditText search;
+        private final ImageView clearSearch, seasonFilter, emptyArtwork;
+        private final LinearLayout categories;
+        private final RecyclerView grid;
+        private final ClosetCardAdapter cards;
+        private final GridLayoutManager layoutManager;
+        private final String owner = new TokenManager(MainActivity.this).getUserId();
+        private final Map<ClosetItem, String> searchIndex = new IdentityHashMap<>();
+        private final Runnable applySearch = this::render;
+        private List<ClosetItem> items = Collections.emptyList();
+        private int generation;
+        private boolean waiting;
+        private boolean hasSnapshot;
 
-            @Override
-            public void onManage(ClosetItem item) {
-                showClothingActions(item);
-            }
-        });
-        grid.setAdapter(adapter);
+        ClosetScreen(View root) {
+            this.root = root;
+            grid = root.findViewById(R.id.closetGrid);
+            layoutManager = new GridLayoutManager(MainActivity.this, getResources().getInteger(R.integer.closet_grid_span_count));
+            grid.setLayoutManager(layoutManager);
+            header = LayoutInflater.from(MainActivity.this).inflate(R.layout.closet_grid_header, grid, false);
+            emptyState = header.findViewById(R.id.closetEmptyState);
+            loading = header.findViewById(R.id.closetLoading);
+            status = header.findViewById(R.id.backendStatusContainer);
+            statusText = header.findViewById(R.id.backendSyncStatusText);
+            count = header.findViewById(R.id.closetCountText);
+            selector = header.findViewById(R.id.wardrobeSelectButton);
+            sort = header.findViewById(R.id.closetSortButton);
+            search = header.findViewById(R.id.closetSearchInput);
+            seasonFilter = header.findViewById(R.id.filterClosetButton);
+            clearSearch = header.findViewById(R.id.closetClearSearchButton);
+            categories = header.findViewById(R.id.categoryFilterRow);
+            emptyArtwork = header.findViewById(R.id.closetEmptyArtwork);
+            emptyTitle = header.findViewById(R.id.closetEmptyTitle);
+            emptyDescription = header.findViewById(R.id.closetEmptyDescription);
+            emptyAction = header.findViewById(R.id.firstClothingButton);
 
-        TextView countText = view.findViewById(R.id.closetCountText);
-        View emptyState = view.findViewById(R.id.closetEmptyState);
-        TextView noResultsText = view.findViewById(R.id.closetNoResultsText);
-        TextView addClothingButton = view.findViewById(R.id.addClothingButton);
-        TextView sortButton = view.findViewById(R.id.closetSortButton);
-        TextView backendSyncStatusText = view.findViewById(R.id.backendSyncStatusText);
-        TextView backendRefreshButton = view.findViewById(R.id.backendRefreshButton);
-        View backendStatusContainer = view.findViewById(R.id.backendStatusContainer);
-        LinearLayout wardrobeRow = view.findViewById(R.id.wardrobeFilterRow);
-        LinearLayout categoryRow = view.findViewById(R.id.categoryFilterRow);
-        List<ClosetItem> sourceItems = new ArrayList<>();
-        String[] selectedCategory = {"all"};
-        String[] selectedSeason = {"all"};
-        String[] searchQuery = {""};
-        String[] sortMode = {"recent"};
-
-        countText.setText(R.string.ui_096);
-        backendStatusContainer.setVisibility(View.GONE);
-        backendRefreshButton.setOnClickListener(v -> showCloset());
-        bindWardrobeFilters(wardrobeRow, Collections.emptyList());
-
-        Runnable refresh = () -> applyClosetFilters(
-                sourceItems,
-                adapter,
-                countText,
-                emptyState,
-                noResultsText,
-                addClothingButton,
-                selectedCategory[0],
-                selectedSeason[0],
-                searchQuery[0],
-                sortMode[0]
-        );
-        bindCategoryFilters(categoryRow, selectedCategory, refresh);
-
-        View.OnClickListener addClothing = v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            openAddClothing();
-        };
-        addClothingButton.setTag(true);
-        addClothingButton.setOnClickListener(addClothing);
-        view.findViewById(R.id.firstClothingButton).setOnClickListener(addClothing);
-        grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                super.onScrolled(recyclerView, dx, dy);
-                if (Math.abs(dy) < dpToPx(2) || addClothingButton.getVisibility() != View.VISIBLE) {
-                    return;
+            cards = new ClosetCardAdapter(MainActivity.this, new ClosetCardAdapter.OnItemActionListener() {
+                @Override public void onOpen(ClosetItem item) { openClothingEditor(item); }
+                @Override public void onManage(ClosetItem item) { showClothingActions(item); }
+            });
+            layoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override public int getSpanSize(int position) {
+                    return position == 0 ? layoutManager.getSpanCount() : 1;
                 }
-                setClothingAddButtonExpanded(addClothingButton, dy < 0);
-            }
-        });
-        view.findViewById(R.id.createWardrobeButton).setOnClickListener(v -> showCreateWardrobeDialog());
-        view.findViewById(R.id.wardrobeManageButton).setOnClickListener(v -> showWardrobeManagerDialog());
-        view.findViewById(R.id.bodyMeasureButton)
-                .setOnClickListener(v -> startActivity(new Intent(this, BodyMeasureActivity.class)));
-        view.findViewById(R.id.spaceScanButton)
-                .setOnClickListener(v -> startActivity(new Intent(this, SpaceScanActivity.class)));
-        view.findViewById(R.id.searchClosetButton).setOnClickListener(v -> showClosetSearchDialog(
-                searchQuery[0],
-                query -> {
-                    searchQuery[0] = query;
-                    refresh.run();
-                }
-        ));
-        view.findViewById(R.id.filterClosetButton).setOnClickListener(v -> showSeasonFilterDialog(
-                selectedSeason[0],
-                season -> {
-                    selectedSeason[0] = season;
-                    refresh.run();
-                }
-        ));
-        sortButton.setOnClickListener(v -> showClosetSortDialog(sortMode[0], mode -> {
-            sortMode[0] = mode;
-            sortButton.setText(sortButtonLabel(mode));
-            refresh.run();
-        }));
+            });
+            grid.setHasFixedSize(true);
+            grid.setAdapter(new ConcatAdapter(new ClosetHeaderAdapter(header), cards));
+            grid.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int width = right - left - grid.getPaddingStart() - grid.getPaddingEnd();
+                boolean largeText = getResources().getConfiguration().fontScale >= 1.4f;
+                int columns = Math.max(largeText ? 1 : 2, Math.min(4, width / dpToPx(largeText ? 232 : 164)));
+                if (columns != layoutManager.getSpanCount()) layoutManager.setSpanCount(columns);
+            });
 
-        if (clothesBackendService.isConfigured()) {
+            search.setText(closetQuery);
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    closetQuery = s.toString();
+                    clearSearch.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+                    header.removeCallbacks(applySearch);
+                    header.postDelayed(applySearch, 120);
+                }
+                @Override public void afterTextChanged(Editable s) {}
+            });
+            search.setOnEditorActionListener((v, action, event) -> {
+                if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+                hideKeyboard();
+                render();
+                return true;
+            });
+            clearSearch.setOnClickListener(v -> search.setText(""));
+            selector.setOnClickListener(this::showWardrobes);
+            sort.setOnClickListener(v -> {
+                hideKeyboard();
+                showClosetSortDialog(closetSort, mode -> {
+                    closetSort = mode;
+                    render();
+                });
+            });
+            seasonFilter.setOnClickListener(v -> {
+                hideKeyboard();
+                showSeasonFilterDialog(closetSeason, season -> {
+                    closetSeason = season;
+                    render();
+                });
+            });
+            header.findViewById(R.id.backendRefreshButton).setOnClickListener(v -> load());
+            header.findViewById(R.id.addClothingButton).setOnClickListener(this::addItem);
+            bindCategories();
+            header.requestFocus();
+        }
+
+        void load() {
+            int request = ++generation;
+            waiting = true;
+            status.setVisibility(View.GONE);
+            render();
             new Thread(() -> {
-                try {
-                    List<ClosetItem> backendItems = clothesBackendService.fetchClothes(selectedWardrobeId);
-                    List<Wardrobe> wardrobes = Collections.emptyList();
-                    boolean wardrobeFetchSucceeded = true;
-                    try {
-                        wardrobes = clothesBackendService.fetchWardrobeModels();
-                    } catch (Exception wardrobeError) {
-                        wardrobeFetchSucceeded = false;
-                        System.out.println("[MainActivity] Backend wardrobes fetch failed: " + wardrobeError.getMessage());
+                List<ClosetItem> local = loadLocalClosetItems();
+                boolean configured = clothesBackendService.isConfigured();
+                runOnUiThread(() -> {
+                    if (!isCurrent(request)) return;
+                    if (!configured) {
+                        waiting = false;
+                        showStatus(R.string.local_fallback, false);
+                        updateItems(local);
+                    } else if (!hasSnapshot) {
+                        updateItems(local);
                     }
-                    List<Wardrobe> fetchedWardrobes = wardrobes;
-                    boolean fetchedWardrobesSuccessfully = wardrobeFetchSucceeded;
+                });
+                if (!configured) return;
+
+                try {
+                    List<ClosetItem> remote = clothesBackendService.fetchClothes();
                     runOnUiThread(() -> {
-                        if (!"closet".equals(currentScreen)) {
-                            return;
-                        }
-                        if (selectedWardrobeId == null || selectedWardrobeId.trim().isEmpty()) {
-                            ClothingStorage.reconcileActiveWithBackend(this, backendItems);
-                        }
-                        bindWardrobeFilters(wardrobeRow, fetchedWardrobes);
-                        availableWardrobes.clear();
-                        availableWardrobes.addAll(fetchedWardrobes);
-                        sourceItems.clear();
-                        sourceItems.addAll(mergeBackendAndLocalItems(backendItems));
-                        if (!fetchedWardrobesSuccessfully) {
-                            backendStatusContainer.setVisibility(View.VISIBLE);
-                            backendSyncStatusText.setText(R.string.wardrobe_fetch_failed);
-                            backendSyncStatusText.setTextColor(getColor(R.color.fit_accent));
-                        } else {
-                            backendStatusContainer.setVisibility(View.GONE);
-                        }
-                        refresh.run();
+                        if (!isCurrent(request)) return;
+                        waiting = false;
+                        ClothingStorage.reconcileActiveWithBackend(MainActivity.this, remote);
+                        updateItems(mergeBackendAndLocalItems(remote));
                     });
                 } catch (Exception error) {
-                    System.out.println("[MainActivity] Backend clothes fetch failed, using local fallback: " + error.getMessage());
                     runOnUiThread(() -> {
-                        if (!"closet".equals(currentScreen)) {
-                            return;
+                        if (!isCurrent(request)) return;
+                        waiting = false;
+                        showStatus(R.string.local_fallback_unstable, true);
+                        updateItems(local);
+                    });
+                    return;
+                }
+
+                try {
+                    List<Wardrobe> wardrobes = clothesBackendService.fetchWardrobeModels();
+                    runOnUiThread(() -> {
+                        if (!isCurrent(request)) return;
+                        availableWardrobes.clear();
+                        availableWardrobes.addAll(wardrobes);
+                        if (!selectedWardrobeId.isEmpty() && availableWardrobes.stream()
+                                .noneMatch(wardrobe -> selectedWardrobeId.equals(wardrobe.id))) {
+                            selectedWardrobeId = "";
+                            selectedWardrobeName = "";
                         }
-                        sourceItems.clear();
-                        sourceItems.addAll(loadLocalClosetItems());
-                        backendStatusContainer.setVisibility(View.VISIBLE);
-                        backendSyncStatusText.setText(R.string.local_fallback_unstable);
-                        backendSyncStatusText.setTextColor(getColor(R.color.fit_danger));
-                        refresh.run();
+                        render();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (isCurrent(request)) showStatus(R.string.wardrobe_fetch_failed, true);
                     });
                 }
             }).start();
-        } else {
-            sourceItems.addAll(loadLocalClosetItems());
-            backendStatusContainer.setVisibility(View.VISIBLE);
-            backendSyncStatusText.setText(R.string.local_fallback);
-            backendSyncStatusText.setTextColor(getColor(R.color.fit_danger));
-            refresh.run();
         }
+
+        private boolean isCurrent(int request) {
+            return request == generation && root.getParent() == contentFrame
+                    && !isFinishing() && !isDestroyed()
+                    && Objects.equals(owner, new TokenManager(MainActivity.this).getUserId());
+        }
+
+        private void updateItems(List<ClosetItem> records) {
+            items = records;
+            searchIndex.clear();
+            hasSnapshot = hasSnapshot || !waiting;
+            render();
+        }
+
+        private void showStatus(int label, boolean retry) {
+            statusText.setText(label);
+            header.findViewById(R.id.backendRefreshButton).setVisibility(retry ? View.VISIBLE : View.GONE);
+            status.setVisibility(View.VISIBLE);
+        }
+
+        private void addItem(View trigger) {
+            hideKeyboard();
+            trigger.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            openAddClothing();
+        }
+
+        private void hideKeyboard() {
+            search.clearFocus();
+            var insets = WindowCompat.getInsetsController(getWindow(), search);
+            insets.hide(WindowInsetsCompat.Type.ime());
+        }
+
+        private void showWardrobes(View anchor) {
+            hideKeyboard();
+            PopupMenu menu = new PopupMenu(MainActivity.this, anchor);
+            List<Wardrobe> options = new ArrayList<>(availableWardrobes);
+            menu.getMenu().add(0, 1, 0, R.string.closet_all_wardrobes).setCheckable(true)
+                    .setChecked(selectedWardrobeId.isEmpty()).setOnMenuItemClickListener(item -> selectWardrobe("", ""));
+            for (int i = 0; i < options.size(); i++) {
+                Wardrobe wardrobe = options.get(i);
+                menu.getMenu().add(0, i + 2, i + 1, wardrobe.name).setCheckable(true)
+                        .setChecked(wardrobe.id.equals(selectedWardrobeId))
+                        .setOnMenuItemClickListener(item -> selectWardrobe(wardrobe.id, wardrobe.name));
+            }
+            menu.getMenu().add(1, Menu.NONE, options.size() + 1, R.string.create_wardrobe_action)
+                    .setOnMenuItemClickListener(item -> { showCreateWardrobeDialog(); return true; });
+            if (!options.isEmpty()) {
+                menu.getMenu().add(1, Menu.NONE, options.size() + 2, R.string.closet_manage_wardrobes)
+                        .setOnMenuItemClickListener(item -> { showWardrobeManagerDialog(); return true; });
+            }
+            menu.show();
+        }
+
+        private boolean selectWardrobe(String id, String name) {
+            selectedWardrobeId = id;
+            selectedWardrobeName = name;
+            render();
+            return true;
+        }
+
+        private void bindCategories() {
+            String[] labels = getResources().getStringArray(R.array.closet_category_filter_labels);
+            for (int i = 0; i < CLOSET_CATEGORIES.length; i++) {
+                String value = CLOSET_CATEGORIES[i];
+                TextView chip = createClosetChip(labels[i], value.equals(closetCategory));
+                chip.setOnClickListener(v -> {
+                    closetCategory = value;
+                    render();
+                });
+                categories.addView(chip);
+            }
+        }
+
+        private void restoreScrollIfPossible() {
+            if (closetScrollPosition <= 0 || cards.getItemCount() == 0) return;
+            layoutManager.scrollToPositionWithOffset(
+                    Math.min(closetScrollPosition, cards.getItemCount()), closetScrollOffset);
+            closetScrollPosition = 0;
+        }
+
+        private void render() {
+            header.removeCallbacks(applySearch);
+            String selectedName = selectedWardrobeId.isEmpty() || selectedWardrobeName.isEmpty()
+                    ? getString(R.string.closet_all_wardrobes) : selectedWardrobeName;
+            for (Wardrobe wardrobe : availableWardrobes) {
+                if (wardrobe.id.equals(selectedWardrobeId)) {
+                    selectedName = wardrobe.name;
+                    selectedWardrobeName = wardrobe.name;
+                    break;
+                }
+            }
+            selector.setText(getString(R.string.closet_wardrobe_button, selectedName));
+            sort.setText(sortButtonLabel(closetSort));
+            clearSearch.setVisibility(closetQuery.isEmpty() ? View.GONE : View.VISIBLE);
+            boolean seasonSelected = !"all".equals(closetSeason);
+            seasonFilter.setBackgroundResource(seasonSelected ? R.drawable.bg_soft_button : R.drawable.bg_closet_control);
+            seasonFilter.setImageTintList(ColorStateList.valueOf(getColor(seasonSelected
+                    ? R.color.fit_primary_dark : R.color.fit_text)));
+            String[] seasonLabels = getResources().getStringArray(R.array.closet_season_filter_labels);
+            int selectedSeasonIndex = Math.max(0, Arrays.asList("all", "spring", "summer", "fall", "winter").indexOf(closetSeason));
+            seasonFilter.setContentDescription(getString(R.string.closet_season_selection, seasonLabels[selectedSeasonIndex]));
+            for (int i = 0; i < categories.getChildCount(); i++) {
+                TextView chip = (TextView) categories.getChildAt(i);
+                boolean selected = CLOSET_CATEGORIES[i].equals(closetCategory);
+                if (chip.isSelected() != selected) styleClosetChip(chip, selected);
+            }
+
+            String normalized = closetQuery.trim().toLowerCase(Locale.ROOT);
+            String[] tokens = normalized.isEmpty() ? new String[0] : normalized.split("\\s+");
+            List<ClosetItem> visibleItems = new ArrayList<>();
+            int inWardrobe = 0;
+            for (ClosetItem item : items) {
+                if (!selectedWardrobeId.isEmpty() && !selectedWardrobeId.equals(item.wardrobeId)) continue;
+                inWardrobe++;
+                if (!matchesClosetCategory(item, closetCategory) || !matchesClosetSeason(item, closetSeason)) continue;
+                if (tokens.length == 0 || matchesAllTokens(searchIndex.computeIfAbsent(item, MainActivity.this::searchableText), tokens)) {
+                    visibleItems.add(item);
+                }
+            }
+            sortClosetItems(visibleItems, closetSort);
+            cards.submitList(visibleItems, this::restoreScrollIfPossible);
+            count.setText(waiting && visibleItems.isEmpty() && !hasSnapshot
+                    ? getString(R.string.closet_loading_items)
+                    : getResources().getQuantityString(R.plurals.closet_count_total, visibleItems.size(), visibleItems.size()));
+            loading.setVisibility(waiting && visibleItems.isEmpty() && !hasSnapshot ? View.VISIBLE : View.GONE);
+            boolean showEmpty = visibleItems.isEmpty() && loading.getVisibility() != View.VISIBLE;
+            emptyState.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+            if (showEmpty) {
+                boolean genuinelyEmpty = inWardrobe == 0;
+                emptyArtwork.setImageResource(genuinelyEmpty ? R.drawable.ic_closet_empty : R.drawable.ic_search);
+                emptyTitle.setText(genuinelyEmpty ? R.string.closet_empty_heading : R.string.closet_no_results_heading);
+                emptyDescription.setText(genuinelyEmpty ? R.string.closet_empty_instruction : R.string.closet_no_results_instruction);
+                emptyAction.setText(genuinelyEmpty ? R.string.closet_add_item : R.string.closet_clear_filters);
+                emptyAction.setOnClickListener(genuinelyEmpty ? this::addItem : v -> {
+                    closetCategory = "all";
+                    closetSeason = "all";
+                    closetQuery = "";
+                    search.setText("");
+                    render();
+                });
+            }
+        }
+    }
+
+    private static final class ClosetHeaderAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+        private final View header;
+        ClosetHeaderAdapter(View header) {
+            this.header = header;
+            setStateRestorationPolicy(StateRestorationPolicy.PREVENT);
+        }
+        @Override public int getItemCount() { return 1; }
+        @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            return new RecyclerView.ViewHolder(header) { };
+        }
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) { }
     }
 
     private List<ClosetItem> loadLocalClosetItems() {
@@ -417,6 +625,9 @@ public class MainActivity extends Activity {
         intent.putExtra(AnalysisResultActivity.EXTRA_REMOTE_ID, item.remoteId);
         intent.putExtra(AnalysisResultActivity.EXTRA_WARDROBE_ID, item.wardrobeId);
         intent.putExtra(AnalysisResultActivity.EXTRA_IMAGE_PATH, item.imagePath);
+        intent.putExtra(AnalysisResultActivity.EXTRA_ORIGINAL_STORAGE_PATH, item.originalImageStoragePath);
+        intent.putExtra(AnalysisResultActivity.EXTRA_CUTOUT_STORAGE_PATH, item.cutoutImageStoragePath);
+        intent.putExtra(AnalysisResultActivity.EXTRA_CREATED_AT, item.createdAt);
         intent.putExtra(AnalysisResultActivity.EXTRA_CATEGORY_HINT, item.category);
         intent.putExtra(AnalysisResultActivity.EXTRA_NAME, item.name);
         intent.putExtra(AnalysisResultActivity.EXTRA_COLOR, item.color);
@@ -548,72 +759,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void applyClosetFilters(
-            List<ClosetItem> sourceItems,
-            ClosetCardAdapter adapter,
-            TextView countText,
-            View emptyState,
-            TextView noResultsText,
-            TextView addClothingButton,
-            String category,
-            String season,
-            String query,
-            String sortMode
-    ) {
-        List<ClosetItem> visibleItems = new ArrayList<>();
-        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        // 공백으로 나눈 검색어를 모두 포함해야 결과에 나타납니다. (예: "검정 상의")
-        String[] queryTokens = normalizedQuery.isEmpty() ? new String[0] : normalizedQuery.split("\\s+");
-        for (ClosetItem item : sourceItems) {
-            if (!matchesClosetCategory(item, category) || !matchesClosetSeason(item, season)) {
-                continue;
-            }
-            if (queryTokens.length == 0 || matchesAllTokens(searchableText(item), queryTokens)) {
-                visibleItems.add(item);
-            }
-        }
-
-        sortClosetItems(visibleItems, sortMode);
-
-        adapter.submitList(visibleItems);
-        countText.setText(visibleItems.size() == sourceItems.size()
-                ? getResources().getQuantityString(
-                        R.plurals.closet_count_total,
-                        visibleItems.size(),
-                        visibleItems.size())
-                : getResources().getQuantityString(
-                        R.plurals.closet_count_filtered,
-                        visibleItems.size(),
-                        visibleItems.size(),
-                        sourceItems.size()));
-        boolean closetIsEmpty = sourceItems.isEmpty();
-        boolean filtersHaveNoResults = !closetIsEmpty && visibleItems.isEmpty();
-        emptyState.setVisibility(closetIsEmpty ? View.VISIBLE : View.GONE);
-        noResultsText.setVisibility(filtersHaveNoResults ? View.VISIBLE : View.GONE);
-        addClothingButton.setVisibility(closetIsEmpty ? View.GONE : View.VISIBLE);
-    }
-
-    private void setClothingAddButtonExpanded(TextView button, boolean expanded) {
-        Object currentState = button.getTag();
-        if (currentState instanceof Boolean && (Boolean) currentState == expanded) {
-            return;
-        }
-        button.setTag(expanded);
-
-        ViewGroup parent = (ViewGroup) button.getParent();
-        ChangeBounds transition = new ChangeBounds();
-        transition.setDuration(180);
-        TransitionManager.beginDelayedTransition(parent, transition);
-
-        ViewGroup.LayoutParams params = button.getLayoutParams();
-        params.width = dpToPx(expanded ? 140 : 52);
-        button.setLayoutParams(params);
-        button.setText(expanded ? getString(R.string.ui_112) : "");
-        button.setCompoundDrawablePadding(expanded ? dpToPx(8) : 0);
-        button.setPadding(expanded ? dpToPx(17) : 0, 0, expanded ? dpToPx(19) : 0, 0);
-        button.setContentDescription(expanded ? getString(R.string.ui_112) : getString(R.string.add_item_button_description));
-    }
-
     private boolean matchesClosetCategory(ClosetItem item, String selected) {
         if ("all".equals(selected)) return true;
         String category = safe(item.category).toLowerCase(Locale.ROOT);
@@ -632,9 +777,14 @@ public class MainActivity extends Activity {
         if ("shoes".equals(selected)) {
             return category.contains("shoe") || category.contains("sneaker") || category.contains("신발");
         }
+        if ("hat".equals(selected)) {
+            return category.contains("hat") || category.contains("cap") || category.contains("모자");
+        }
+        if ("bag".equals(selected)) {
+            return category.contains("bag") || category.contains("가방");
+        }
         if ("accessory".equals(selected)) {
-            return category.contains("bag") || category.contains("hat") || category.contains("access")
-                    || category.contains("가방") || category.contains("모자") || category.contains("소품");
+            return category.contains("access") || category.contains("소품") || category.contains("액세서리");
         }
         return category.contains("dress") || category.contains("원피스");
     }
@@ -651,10 +801,10 @@ public class MainActivity extends Activity {
                 .append(safe(item.season)).append(' ')
                 .append(ColorSearchUtils.keywordsFor(item.color));
 
-        String[] categoryKeys = {"top", "bottom", "outer", "shoes", "accessory", "dress"};
+        String[] categoryKeys = {"top", "bottom", "outer", "shoes", "hat", "bag", "accessory", "dress"};
         String[] categoryKeywords = {
                 " 상의 top", " 하의 bottom", " 아우터 outer", " 신발 shoes",
-                " 가방 모자 소품 bag hat accessory", " 원피스 dress"
+                " 모자 hat cap", " 가방 bag", " 소품 액세서리 accessory", " 원피스 dress"
         };
         for (int i = 0; i < categoryKeys.length; i++) {
             if (matchesClosetCategory(item, categoryKeys[i])) text.append(categoryKeywords[i]);
@@ -722,59 +872,28 @@ public class MainActivity extends Activity {
         return value == null ? "" : value;
     }
 
-    private void bindCategoryFilters(LinearLayout row, String[] selectedCategory, Runnable refresh) {
-        String[] labels = getResources().getStringArray(R.array.closet_category_filter_labels);
-        String[] values = {"all", "top", "bottom", "outer", "shoes", "accessory", "dress"};
-        row.removeAllViews();
-        for (int i = 0; i < labels.length; i++) {
-            String value = values[i];
-            TextView chip = createClosetChip(labels[i], value.equals(selectedCategory[0]));
-            chip.setOnClickListener(v -> {
-                selectedCategory[0] = value;
-                bindCategoryFilters(row, selectedCategory, refresh);
-                refresh.run();
-            });
-            row.addView(chip);
-        }
-    }
-
     private TextView createClosetChip(String label, boolean selected) {
         TextView chip = new TextView(this);
         chip.setText(label);
         chip.setGravity(Gravity.CENTER);
         chip.setTextSize(13);
-        chip.setTextColor(getColor(selected ? R.color.fit_on_dark : R.color.fit_text));
-        chip.setBackgroundResource(selected ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
-        chip.setPadding(dpToPx(16), 0, dpToPx(16), 0);
+        chip.setFocusable(true);
+        chip.setMinHeight(dpToPx(44));
+        chip.setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                dpToPx(40)
+                LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        params.setMargins(0, 0, dpToPx(8), 0);
+        params.setMarginEnd(dpToPx(6));
         chip.setLayoutParams(params);
+        styleClosetChip(chip, selected);
         return chip;
     }
 
-    private void showClosetSearchDialog(String currentQuery, Consumer<String> onApply) {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint(R.string.search_hint);
-        input.setText(currentQuery);
-        input.setSelectAllOnFocus(true);
-        int horizontalPadding = dpToPx(20);
-        LinearLayout container = new LinearLayout(this);
-        container.setPadding(horizontalPadding, 0, horizontalPadding, 0);
-        container.addView(input, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        ));
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.search_title)
-                .setView(container)
-                .setPositiveButton(R.string.action_search, (dialog, which) -> onApply.accept(input.getText().toString()))
-                .setNeutralButton(R.string.action_reset, (dialog, which) -> onApply.accept(""))
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
+    private void styleClosetChip(TextView chip, boolean selected) {
+        chip.setTextColor(getColor(selected ? R.color.fit_primary_dark : R.color.fit_text));
+        chip.setBackgroundResource(selected ? R.drawable.bg_soft_button : R.drawable.bg_closet_control);
+        chip.setSelected(selected);
     }
 
     private void showSeasonFilterDialog(String currentSeason, Consumer<String> onApply) {
@@ -805,75 +924,20 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private void showClosetToolsDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.wardrobe_tools_title)
-                .setItems(new String[]{getString(R.string.create_wardrobe_action)}, (dialog, which) -> showCreateWardrobeDialog())
-                .show();
-    }
-
     private List<ClosetItem> mergeBackendAndLocalItems(List<ClosetItem> backendItems) {
-        List<ClosetItem> merged = new ArrayList<>(backendItems);
-        for (ClosetItem localItem : ClothingStorage.load(this)) {
-            boolean matchesWardrobe = selectedWardrobeId == null
-                    || selectedWardrobeId.trim().isEmpty()
-                    || selectedWardrobeId.equals(localItem.wardrobeId);
-            if (!matchesWardrobe) continue;
-            int remoteIndex = -1;
-            for (int i = 0; i < merged.size(); i++) {
-                if (localItem.remoteId != null && !localItem.remoteId.trim().isEmpty()
-                        && localItem.remoteId.equals(merged.get(i).remoteId)) {
-                    remoteIndex = i;
-                    break;
-                }
-            }
-            if (remoteIndex >= 0 && "sync_failed".equals(localItem.syncStatus)) {
-                merged.set(remoteIndex, localItem);
-            } else if (remoteIndex < 0
-                    && (localItem.remoteId == null || localItem.remoteId.trim().isEmpty()
-                    || "sync_failed".equals(localItem.syncStatus))) {
-                merged.add(localItem);
+        Map<String, ClosetItem> serverItems = new LinkedHashMap<>();
+        for (ClosetItem item : backendItems) serverItems.put(item.remoteId, item);
+        List<ClosetItem> localOnly = new ArrayList<>();
+        for (ClosetItem local : ClothingStorage.load(this)) {
+            if (local.remoteId.isEmpty()) {
+                localOnly.add(local);
+            } else if ("sync_failed".equals(local.syncStatus)) {
+                serverItems.put(local.remoteId, local);
             }
         }
+        List<ClosetItem> merged = new ArrayList<>(serverItems.values());
+        merged.addAll(localOnly);
         return merged;
-    }
-
-    private void bindWardrobeFilters(LinearLayout row, List<Wardrobe> wardrobes) {
-        row.removeAllViews();
-        addWardrobeFilterButton(row, getString(R.string.all_clothes), "", null);
-        for (Wardrobe wardrobe : wardrobes) {
-            addWardrobeFilterButton(row, wardrobe.name, wardrobe.id, wardrobe);
-        }
-    }
-
-    private void addWardrobeFilterButton(LinearLayout row, String label, String wardrobeId, Wardrobe wardrobe) {
-        TextView button = new TextView(this);
-        button.setText(label);
-        button.setGravity(Gravity.CENTER);
-        boolean isSelected = wardrobeId.equals(selectedWardrobeId == null ? "" : selectedWardrobeId);
-        button.setTextColor(getColor(isSelected ? R.color.fit_on_dark : R.color.fit_text));
-        button.setBackgroundResource(
-                isSelected ? R.drawable.bg_chip_selected : R.drawable.bg_chip
-        );
-        button.setPadding(dpToPx(16), 0, dpToPx(16), 0);
-        button.setTextSize(13);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dpToPx(40)
-        );
-        params.setMargins(0, 0, dpToPx(8), 0);
-        button.setLayoutParams(params);
-        button.setOnClickListener(v -> {
-            selectedWardrobeId = wardrobeId;
-            showCloset();
-        });
-        if (wardrobe != null) {
-            button.setOnLongClickListener(v -> {
-                showWardrobeActionDialog(wardrobe);
-                return true;
-            });
-        }
-        row.addView(button);
     }
 
     private void showCreateWardrobeDialog() {
@@ -987,10 +1051,11 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.action_delete, (dialog, which) -> new Thread(() -> {
                     try {
                         clothesBackendService.deleteWardrobe(wardrobe.id);
-                        if (wardrobe.id.equals(selectedWardrobeId)) {
-                            selectedWardrobeId = "";
-                        }
                         runOnUiThread(() -> {
+                            if (wardrobe.id.equals(selectedWardrobeId)) {
+                                selectedWardrobeId = "";
+                                selectedWardrobeName = "";
+                            }
                             UiUtils.toast(this, getString(R.string.wardrobe_deleted));
                             showCloset();
                         });
@@ -1014,35 +1079,43 @@ public class MainActivity extends Activity {
         currentScreen = "profile";
         setSelectedTab(tabProfile);
         View view = inflate(R.layout.screen_profile);
-        BodyMeasurement latestMeasurement = BodyMeasurementStorage.latest(this);
-        TextView measurementSummary = view.findViewById(R.id.bodyMeasurementSummaryText);
-        renderBodyMeasurementSummary(measurementSummary, latestMeasurement);
+        renderProfileHeader(view);
+        ScrollView scroll = (ScrollView) view;
+        scroll.post(() -> scroll.scrollTo(0, profileScrollY));
+        scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> profileScrollY = y);
+
+        view.findViewById(R.id.profileEditButton).setOnClickListener(v ->
+                startActivity(new Intent(this, ProfileEditActivity.class)));
+        view.findViewById(R.id.profileIdentity).setOnClickListener(v ->
+                startActivity(new Intent(this, ProfileEditActivity.class)));
         view.findViewById(R.id.startBodyMeasurementButton).setOnClickListener(v ->
                 startActivity(new Intent(this, BodyMeasureActivity.class)));
         view.findViewById(R.id.bodyMeasurementHistoryButton).setOnClickListener(v ->
                 startActivity(new Intent(this, BodyMeasurementHistoryActivity.class)));
-        if (bodyMeasurementService.isConfigured()) {
-            List<BodyMeasurement> localMeasurements = BodyMeasurementStorage.all(this);
-            new Thread(() -> {
-                try {
-                    List<BodyMeasurement> merged = bodyMeasurementService.fetchAndSyncLocal(localMeasurements);
-                    BodyMeasurementStorage.replaceAll(this, merged);
-                    BodyMeasurement latest = merged.isEmpty() ? null : merged.get(0);
-                    runOnUiThread(() -> {
-                        if ("profile".equals(currentScreen) && measurementSummary.isAttachedToWindow()) {
-                            renderBodyMeasurementSummary(measurementSummary, latest);
-                        }
-                    });
-                } catch (Exception error) {
-                    System.out.println("[MainActivity] Body history refresh failed: " + error.getMessage());
-                }
-            }).start();
-        }
-        TextView languageButton = view.findViewById(R.id.languageSettingsButton);
-        languageButton.setText(getString(
-                R.string.language_button,
-                languageLabel(LanguageManager.currentLanguage(this))
-        ));
+
+        String appearance = getString(appearanceLabel(ProfileSettings.appearance(this)));
+        ((TextView) view.findViewById(R.id.profileThemeButtonValue)).setText(appearance);
+        View theme = view.findViewById(R.id.profileThemeButton);
+        theme.setContentDescription(getString(R.string.profile_theme_value, appearance));
+        theme.setOnClickListener(v -> showAppearanceDialog());
+        Switch biometric = view.findViewById(R.id.profileBiometricSwitch);
+        biometric.setChecked(ProfileSettings.protectsHistory(this));
+        biometric.setOnClickListener(v -> {
+            if (biometric.isChecked() && !HistoryBiometrics.isAvailable(this)) {
+                biometric.setChecked(false);
+                UiUtils.toast(this, getString(R.string.profile_biometric_unavailable));
+            }
+            ProfileSettings.setProtectsHistory(this, biometric.isChecked());
+        });
+        Switch autoLogin = view.findViewById(R.id.profileAutoLoginSwitch);
+        autoLogin.setChecked(ProfileSettings.autoLogin(this));
+        autoLogin.setOnCheckedChangeListener((v, enabled) -> ProfileSettings.setAutoLogin(this, enabled));
+        ((TextView) view.findViewById(R.id.profileVersionValue)).setText(BuildConfig.VERSION_NAME);
+
+        View languageButton = view.findViewById(R.id.languageSettingsButton);
+        String language = languageLabel(LanguageManager.currentLanguage(this));
+        ((TextView) view.findViewById(R.id.languageSettingsButtonValue)).setText(language);
+        languageButton.setContentDescription(getString(R.string.language_button, language));
         languageButton.setOnClickListener(v -> showLanguageDialog());
         view.findViewById(R.id.serviceConnectionsButton).setOnClickListener(v ->
                 startActivity(new Intent(this, ServiceConnectionsActivity.class)));
@@ -1056,31 +1129,52 @@ public class MainActivity extends Activity {
         view.findViewById(R.id.deleteAccountButton).setOnClickListener(v -> confirmAccountDeletion());
     }
 
-    private void renderBodyMeasurementSummary(TextView view, BodyMeasurement measurement) {
-        if (measurement == null) {
-            view.setText(R.string.body_no_result);
-            return;
+    private void renderProfileHeader(View view) {
+        String accountID = new TokenManager(this).getUserId();
+        if (accountID == null) return;
+        ProfileStorage.Profile profile = ProfileStorage.read(this, accountID);
+        boolean needsNickname = profile.nickname().isEmpty();
+        TextView nickname = view.findViewById(R.id.profileDisplayName);
+        nickname.setText(needsNickname ? getString(R.string.profile_missing_nickname) : profile.nickname());
+        nickname.setTextColor(getColor(needsNickname ? R.color.fit_primary_dark : R.color.fit_text));
+        ((TextView) view.findViewById(R.id.profileEditButton)).setText(needsNickname
+                ? R.string.profile_set_up : R.string.profile_edit);
+        ImageView image = view.findViewById(R.id.profileAvatar);
+        var avatar = profile.avatar();
+        int padding = avatar == null ? dpToPx(17) : 0;
+        image.setPadding(padding, padding, padding, padding);
+        if (avatar == null) {
+            image.setImageResource(R.drawable.ic_tab_user);
+            image.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.fit_primary_dark)));
+        } else {
+            image.setImageTintList(null);
+            image.setImageBitmap(avatar);
         }
-        view.setText(getString(
-                R.string.body_summary,
-                localizedBodyShape(measurement.bodyShape),
-                measurement.heightMeters * 100f,
-                measurement.shoulderWidthMeters * 100f,
-                measurement.hipWidthMeters * 100f
-        ));
     }
 
-    private String localizedBodyShape(String value) {
-        if ("inverted_triangle".equals(value) || "역삼각형".equals(value)) {
-            return getString(R.string.body_shape_inverted_triangle);
-        }
-        if ("triangle".equals(value) || "삼각형".equals(value)) {
-            return getString(R.string.body_shape_triangle);
-        }
-        if ("rectangle".equals(value) || "직사각형/스탠다드".equals(value)) {
-            return getString(R.string.body_shape_rectangle);
-        }
-        return getString(R.string.body_shape_unknown);
+    private int appearanceLabel(ProfileSettings.Appearance appearance) {
+        return switch (appearance) {
+            case SYSTEM -> R.string.profile_theme_system;
+            case LIGHT -> R.string.profile_theme_light;
+            case DARK -> R.string.profile_theme_dark;
+        };
+    }
+
+    private void showAppearanceDialog() {
+        ProfileSettings.Appearance[] modes = ProfileSettings.Appearance.values();
+        String[] labels = new String[modes.length];
+        for (int index = 0; index < modes.length; index++) labels[index] = getString(appearanceLabel(modes[index]));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.profile_theme)
+                .setSingleChoiceItems(labels, ProfileSettings.appearance(this).ordinal(), (dialog, selected) -> {
+                    dialog.dismiss();
+                    if (ProfileSettings.appearance(this) != modes[selected]) {
+                        ProfileSettings.setAppearance(this, modes[selected]);
+                        recreate();
+                    }
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
     }
 
     private String languageLabel(String languageTag) {

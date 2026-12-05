@@ -1,6 +1,5 @@
 package com.fitcommit.app.activities;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.os.Bundle;
@@ -20,6 +19,7 @@ import com.fitcommit.app.models.ClosetItem;
 import com.fitcommit.app.models.Wardrobe;
 import com.fitcommit.app.services.ClothesBackendService;
 import com.fitcommit.app.services.ClothingStorage;
+import com.fitcommit.app.services.TokenManager;
 import com.fitcommit.app.services.FashionAiService;
 import com.fitcommit.app.utils.UiUtils;
 
@@ -32,9 +32,12 @@ import java.util.Locale;
 /**
  * CLIP/FashionCLIP 분석 결과를 확정 전 확인하고 수정하는 화면입니다.
  */
-public class AnalysisResultActivity extends Activity {
+public class AnalysisResultActivity extends ThemedActivity {
     public static final String EXTRA_IMAGE_PATH = "imagePath";
     public static final String EXTRA_ORIGINAL_IMAGE_PATH = "originalImagePath";
+    public static final String EXTRA_CREATED_AT = "createdAt";
+    public static final String EXTRA_ORIGINAL_STORAGE_PATH = "originalStoragePath";
+    public static final String EXTRA_CUTOUT_STORAGE_PATH = "cutoutStoragePath";
     public static final String EXTRA_BACKGROUND_REMOVED = "backgroundRemoved";
     public static final String EXTRA_CATEGORY_HINT = "categoryHint";
     public static final String EXTRA_EDIT_MODE = "editMode";
@@ -91,7 +94,10 @@ public class AnalysisResultActivity extends Activity {
 
         findViewById(R.id.resultBackText).setOnClickListener(v -> finish());
         ImageView preview = findViewById(R.id.resultPreviewImage);
-        if (imagePath != null && !imagePath.isEmpty()) {
+        boolean editing = getIntent().getBooleanExtra(EXTRA_EDIT_MODE, false);
+        if (editing) {
+            loadEditPreview(preview);
+        } else if (imagePath != null && !imagePath.isEmpty()) {
             try {
                 preview.setImageBitmap(BackgroundRemover.loadOrientedBitmap(imagePath, 1600));
             } catch (Exception error) {
@@ -101,7 +107,7 @@ public class AnalysisResultActivity extends Activity {
 
         setupStaticForm();
         loadWardrobes();
-        if (getIntent().getBooleanExtra(EXTRA_EDIT_MODE, false)) {
+        if (editing) {
             setupEditMode();
         } else {
             if (ApiClient.ENABLE_AI_ANALYSIS) {
@@ -109,6 +115,28 @@ public class AnalysisResultActivity extends Activity {
             }
             registerClothing();
         }
+    }
+
+    private void loadEditPreview(ImageView preview) {
+        String accountId = new TokenManager(this).getUserId();
+        String local = imagePath;
+        String cutout = getIntent().getStringExtra(EXTRA_CUTOUT_STORAGE_PATH);
+        String original = getIntent().getStringExtra(EXTRA_ORIGINAL_STORAGE_PATH);
+        new Thread(() -> {
+            String resolved = clothesBackendService.resolvePhoto(local, cutout, original);
+            if (resolved.isEmpty()) return;
+            try {
+                Bitmap bitmap = BackgroundRemover.loadOrientedBitmap(resolved, 1200);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()
+                            || !java.util.Objects.equals(accountId, new TokenManager(this).getUserId())) return;
+                    imagePath = resolved;
+                    preview.setImageBitmap(bitmap);
+                });
+            } catch (Exception ignored) {
+                // Editing name, color and category is still available without a decoded photo.
+            }
+        }).start();
     }
 
     private void setupStaticForm() {
@@ -205,10 +233,11 @@ public class AnalysisResultActivity extends Activity {
     }
 
     private void setupEditMode() {
+        String savedColor = getIntent().getStringExtra(EXTRA_COLOR);
         result = new AnalysisResult(
                 categoryHint,
                 "",
-                valueOrDefault(getIntent().getStringExtra(EXTRA_COLOR), dominantColorName()),
+                savedColor == null || savedColor.trim().isEmpty() ? dominantColorName() : savedColor,
                 valueOrDefault(getIntent().getStringExtra(EXTRA_SEASON), "spring/summer/fall/winter"),
                 new String[0],
                 0,
@@ -475,7 +504,9 @@ public class AnalysisResultActivity extends Activity {
                 !manualEntry && (result == null || result.confidence <= 0),
                 syncStatus,
                 syncError,
-                System.currentTimeMillis()
+                current == null ? getIntent().getLongExtra(EXTRA_CREATED_AT, System.currentTimeMillis()) : current.createdAt,
+                getIntent().getStringExtra(EXTRA_ORIGINAL_STORAGE_PATH),
+                getIntent().getStringExtra(EXTRA_CUTOUT_STORAGE_PATH)
         ));
         if (finishAfterSave) {
             UiUtils.toast(this, getString(R.string.confirmed_info_saved));

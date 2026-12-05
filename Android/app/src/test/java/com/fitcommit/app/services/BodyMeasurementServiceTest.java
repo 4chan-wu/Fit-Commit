@@ -42,6 +42,13 @@ public class BodyMeasurementServiceTest {
     }
 
     @Test
+    public void mergeWithLocal_doesNotRestoreDeletedServerMeasurement() {
+        BodyMeasurement staleCache = measurement("deleted-from-server", 5_000L);
+        assertEquals(0, BodyMeasurementService.mergeWithLocal(
+                Collections.emptyList(), Collections.singletonList(staleCache)).size());
+    }
+
+    @Test
     public void normalizedMethod_preservesCameraPoseMeasurements() {
         assertEquals("camera_pose", BodyMeasurementService.normalizedMethod("camera_pose"));
         assertEquals("manual_height", BodyMeasurementService.normalizedMethod("manual_height"));

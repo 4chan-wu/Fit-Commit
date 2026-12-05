@@ -1,6 +1,5 @@
 package com.fitcommit.app.activities;
 
-import android.app.Activity;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.widget.EditText;
@@ -11,7 +10,7 @@ import com.fitcommit.app.models.ClosetItem;
 import com.fitcommit.app.services.ClothingStorage;
 import com.fitcommit.app.utils.UiUtils;
 
-public class ClothingSaveActivity extends Activity {
+public class ClothingSaveActivity extends ThemedActivity {
     public static final String EXTRA_IMAGE_PATH = "imagePath";
 
     private String imagePath;

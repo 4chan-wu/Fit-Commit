@@ -14,7 +14,7 @@ import com.fitcommit.app.services.TokenManager;
  * 앱 시작 시 로고를 약 2초간 보여준 뒤 다음 화면으로 이동합니다.
  * 처음 설치한 사용자에게는 튜토리얼을, 그 외에는 로그인(또는 저장된 세션 복원) 화면을 보여줍니다.
  */
-public class SplashActivity extends Activity {
+public class SplashActivity extends ThemedActivity {
     private static final long SPLASH_DURATION_MS = 2000L;
     private static final long FADE_IN_DURATION_MS = 500L;
 

@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
-import androidx.activity.ComponentActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -16,7 +15,7 @@ import androidx.core.content.ContextCompat;
 import com.fitcommit.app.R;
 import com.google.common.util.concurrent.ListenableFuture;
 
-public abstract class BaseCameraActivity extends ComponentActivity {
+public abstract class BaseCameraActivity extends ThemedComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 4101;
 
     private PreviewView previewView;

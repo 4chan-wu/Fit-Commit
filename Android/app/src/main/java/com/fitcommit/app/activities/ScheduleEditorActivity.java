@@ -25,7 +25,6 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.TextView;
 
-import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -52,7 +51,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
-public final class ScheduleEditorActivity extends ComponentActivity {
+public final class ScheduleEditorActivity extends ThemedComponentActivity {
     private static final long DEFAULT_DURATION = 60 * 60 * 1000L;
     private static final long NO_EVENT = -1;
     private static final String EVENT_ID = "schedule_event_id";

@@ -1,4 +1,4 @@
-# Fitcommit Android
+# Fittree Android
 
 ## Supabase 인증
 
@@ -10,7 +10,7 @@
 
 옷·옷장 데이터는 Supabase PostgREST, 사진은 Supabase Storage로 직접 전송함. 앱에는 공개 가능한 anon/publishable key만 포함하며 `service_role`은 포함하지 않음.
 
-Fitcommit Android는 Java/XML 기반 Android 앱임. 현재 흐름은 iOS와 동일하게 카테고리를 먼저 선택하고, 아이템 단독 사진을 로컬 옷장에 먼저 저장한 뒤 Backend 동기화와 AI 분석을 후처리로 시도하는 구조임.
+Fittree Android는 Java/XML 기반 Android 앱임. 현재 흐름은 iOS와 동일하게 카테고리를 먼저 선택하고, 아이템 단독 사진을 로컬 옷장에 먼저 저장한 뒤 Backend 동기화와 AI 분석을 후처리로 시도하는 구조임.
 
 ## 역할
 

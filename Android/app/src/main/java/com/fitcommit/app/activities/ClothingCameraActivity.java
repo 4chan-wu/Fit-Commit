@@ -11,7 +11,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
-import androidx.activity.ComponentActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
@@ -26,7 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import java.io.File;
 
-public class ClothingCameraActivity extends ComponentActivity {
+public class ClothingCameraActivity extends ThemedComponentActivity {
     public static final String EXTRA_CAPTURED_IMAGE_PATH = "capturedImagePath";
     private static final int CAMERA_PERMISSION_REQUEST = 5201;
 

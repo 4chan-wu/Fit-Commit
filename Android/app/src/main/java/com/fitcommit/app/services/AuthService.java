@@ -162,6 +162,7 @@ public class AuthService {
                 if (response.isSuccessful()) {
                     ClothingStorage.clearAccount(context, userId);
                     BodyMeasurementStorage.clearAccount(context, userId);
+                    ProfileStorage.clearAccount(context, userId);
                     if (userId.equals(tokenManager.getUserId())) tokenManager.clear();
                     callback.onSuccess(null);
                     return;
